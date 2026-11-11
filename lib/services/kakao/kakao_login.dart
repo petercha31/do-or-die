@@ -92,6 +92,25 @@ Future<void> signOutKakao() async {
   }
 }
 
+/// 카카오 연결을 해제하고 기기에 남은 카카오 토큰을 지운다.
+Future<void> deleteKakaoLogin() async {
+  final apiKey = await loadKakaoNativeAppKey();
+  if (apiKey == null) {
+    throw StateError('KAKAO_NATIVE_APP_KEY가 없습니다');
+  }
+  _initKakaoSdk(apiKey);
+  try {
+    if (await AuthApi.instance.hasToken()) {
+      await UserApi.instance.unlink();
+    }
+  } catch (_) {
+    if (await AuthApi.instance.hasToken()) {
+      rethrow;
+    }
+  }
+  await TokenManagerProvider.instance.manager.clear();
+}
+
 const _kakaoTalkLoginTimeout = Duration(seconds: 45);
 
 Future<bool> _requestSignIn() async {

@@ -138,4 +138,22 @@ void main() {
 
     expect(await GoalStore.instance.list(), isEmpty);
   });
+
+  test('한 건만 지운다', () async {
+    final saved = await GoalStore.instance.insert(
+      text: '지울 목표',
+      verification: '',
+      responseJson: '',
+    );
+    await GoalStore.instance.insert(
+      text: '남을 목표',
+      verification: '',
+      responseJson: '',
+    );
+
+    await GoalStore.instance.delete(saved.id);
+
+    final goals = await GoalStore.instance.list();
+    expect(goals.map((goal) => goal.text), ['남을 목표']);
+  });
 }

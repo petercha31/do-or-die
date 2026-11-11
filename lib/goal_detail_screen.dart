@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'goal_time_label.dart';
+import 'penalty_option.dart';
+import 'services/api/goal_sync.dart';
 import 'services/gemini/api_key.dart';
 import 'services/gemini/gemini_service.dart';
 import 'services/gemini/prompts.dart';
 import 'services/gemini/verification_options.dart';
 import 'services/goals/goal_store.dart';
+import 'services/notifications/goal_reminders.dart';
 import 'widgets/app_button.dart';
 import 'widgets/section_label.dart';
 import 'youtube_blocker.dart';
@@ -31,6 +34,55 @@ class GoalDetailScreen extends StatefulWidget {
 class _GoalDetailScreenState extends State<GoalDetailScreen> {
   late StoredGoal _goal = widget.goal;
   var _verifying = false;
+  var _deleting = false;
+
+  Future<void> _confirmDelete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('목표 삭제'),
+          content: const Text('이 목표를 서버와 이 기기에서 지웁니다.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('취소'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('삭제'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    await _delete();
+  }
+
+  Future<void> _delete() async {
+    setState(() => _deleting = true);
+    try {
+      await GoalSyncService.deleteGoal(_goal.id);
+      try {
+        await GoalReminders.instance.cancel(_goal.id);
+      } catch (_) {
+        _showMessage('목표는 지웠지만 시작 알림을 취소하지 못했습니다');
+      }
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pop();
+    } catch (error) {
+      _showMessage('목표를 지우지 못했습니다: $error');
+    } finally {
+      if (mounted) {
+        setState(() => _deleting = false);
+      }
+    }
+  }
 
   Future<void> _verify() async {
     final submittedAt = DateTime.now();
@@ -140,6 +192,10 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
               const SizedBox(height: 8),
               Text(goal.verification),
             ],
+            const SizedBox(height: 24),
+            const SectionLabel('패널티'),
+            const SizedBox(height: 8),
+            Text(penaltyByCode(goal.penalty).title),
             if (goal.responseJson.isNotEmpty) ...[
               const SizedBox(height: 24),
               const SectionLabel('JSON 응답'),
@@ -155,7 +211,15 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
             const SizedBox(height: 24),
             AppButton(
               label: _buttonLabel(passed: passed, verifying: _verifying),
-              onPressed: passed || _verifying ? null : _verify,
+              onPressed: passed || _verifying || _deleting ? null : _verify,
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.center,
+              child: TextButton(
+                onPressed: _verifying || _deleting ? null : _confirmDelete,
+                child: Text(_deleting ? '삭제 중' : '삭제'),
+              ),
             ),
           ],
         ),

@@ -1,6 +1,9 @@
 import 'package:do_or_die/calendar_screen.dart';
 import 'package:do_or_die/main.dart';
+import 'package:do_or_die/penalty_status_screen.dart';
+import 'package:do_or_die/permission_settings_screen.dart';
 import 'package:do_or_die/services/api/goal_sync.dart';
+import 'package:do_or_die/services/api/server_login.dart';
 import 'package:do_or_die/services/goals/goal_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,11 +18,15 @@ void main() {
 
   setUp(() {
     GoalSyncService.allowSync = false;
+    ServerLogin.allowLogin = false;
     GoalStore.instance.dropConnection();
+    PenaltyTestSelection.code = null;
+    PenaltyTestSelection.appliedCode = null;
   });
 
   tearDown(() {
     GoalSyncService.allowSync = true;
+    ServerLogin.allowLogin = true;
   });
 
   Future<void> settleDatabase(WidgetTester tester) async {
@@ -104,6 +111,64 @@ void main() {
 
     expect(find.text('마트에서 장보기'), findsNothing);
     expect(find.text('아직 목표가 없습니다'), findsOneWidget);
+  });
+
+  testWidgets('패널티 현황에서 테스트 패널티를 고른다', (WidgetTester tester) async {
+    final now = DateTime.now();
+    await tester.runAsync(
+      () => GoalStore.instance.insert(
+        text: '집중하기',
+        verification: '',
+        responseJson: '',
+        penalty: 'youtube',
+        startAt: now.subtract(const Duration(minutes: 5)),
+        endAt: now.add(const Duration(hours: 1)),
+      ),
+    );
+    await tester.pumpWidget(
+      const MaterialApp(home: PenaltyStatusScreen()),
+    );
+    await settleDatabase(tester);
+
+    expect(find.text('패널티 현황'), findsOneWidget);
+    expect(find.text('현황'), findsOneWidget);
+    expect(find.text('적용 중인 목표'), findsNothing);
+    expect(find.text('유튜브만 막습니다'), findsNWidgets(2));
+    expect(find.text('아직 고르지 않았습니다'), findsOneWidget);
+
+    await tester.tap(find.text('SNS 금지'));
+    await tester.pump();
+
+    expect(find.text('테스트: SNS 금지'), findsOneWidget);
+    expect(find.text('유튜브만 막습니다'), findsNWidgets(2));
+    expect(PenaltyTestSelection.code, 'sns');
+
+    await tester.tap(find.text('적용'));
+    await tester.pump();
+
+    expect(find.text('유튜브, 인스타그램, 페이스북을 막습니다'), findsNWidgets(2));
+  });
+
+  testWidgets('설정 화면에 권한 항목이 있다', (WidgetTester tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: PermissionSettingsPage())));
+    await tester.pump();
+
+    expect(find.text('사용 정보 접근'), findsOneWidget);
+    expect(find.text('다른 앱 위에 표시'), findsOneWidget);
+    expect(find.text('카메라'), findsOneWidget);
+    expect(find.text('정확한 알람'), findsOneWidget);
+    expect(find.text('알림'), findsNothing);
+  });
+
+  testWidgets('홈의 설정 아이콘을 누르면 권한 설정이 열린다', (WidgetTester tester) async {
+    await tester.pumpWidget(const DoOrDieApp());
+    await tester.tap(find.byTooltip('설정'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.widgetWithText(AppBar, '설정'), findsOneWidget);
+    expect(find.text('사용 정보 접근'), findsOneWidget);
+    await settleDatabase(tester);
   });
 
   testWidgets('프로필 아이콘을 누르면 로그인 화면이 열린다', (WidgetTester tester) async {

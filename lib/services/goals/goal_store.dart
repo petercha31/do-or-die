@@ -15,6 +15,7 @@ class GoalServerRow {
     required this.endAt,
     required this.verdict,
     required this.verdictReason,
+    required this.penalty,
     this.verifiedAt,
   });
 
@@ -27,6 +28,7 @@ class GoalServerRow {
   final DateTime endAt;
   final String verdict;
   final String verdictReason;
+  final String penalty;
   final DateTime? verifiedAt;
 
   factory GoalServerRow.fromJson(Map<String, dynamic> json) {
@@ -41,6 +43,7 @@ class GoalServerRow {
       endAt: DateTime.parse(json['endAt'] as String),
       verdict: json['verdict'] as String? ?? '',
       verdictReason: json['verdictReason'] as String? ?? '',
+      penalty: json['penalty'] as String? ?? 'none',
       verifiedAt: verifiedRaw == null
           ? null
           : DateTime.parse(verifiedRaw as String),
@@ -69,6 +72,7 @@ class StoredGoal {
     this.endAt,
     this.verdict = '',
     this.verdictReason = '',
+    this.penalty = 'none',
     this.verifiedAt,
   });
 
@@ -81,6 +85,7 @@ class StoredGoal {
   final DateTime? endAt;
   final String verdict;
   final String verdictReason;
+  final String penalty;
   final DateTime? verifiedAt;
 
   StoredGoal withVerdict({
@@ -98,6 +103,7 @@ class StoredGoal {
       endAt: endAt,
       verdict: verdict,
       verdictReason: verdictReason,
+      penalty: penalty,
       verifiedAt: verifiedAt,
     );
   }
@@ -131,6 +137,7 @@ class GoalStore {
     required String text,
     required String verification,
     required String responseJson,
+    String penalty = 'none',
     DateTime? startAt,
     DateTime? endAt,
   }) async {
@@ -140,6 +147,7 @@ class GoalStore {
       'text': text,
       'verification': verification,
       'response_json': responseJson,
+      'penalty': penalty,
       'created_at': createdAt.millisecondsSinceEpoch,
       'start_at': startAt?.millisecondsSinceEpoch,
       'end_at': endAt?.millisecondsSinceEpoch,
@@ -149,6 +157,7 @@ class GoalStore {
       text: text,
       verification: verification,
       responseJson: responseJson,
+      penalty: penalty,
       createdAt: createdAt,
       startAt: startAt,
       endAt: endAt,
@@ -174,6 +183,11 @@ class GoalStore {
     );
   }
 
+  Future<void> delete(int id) async {
+    final database = await _database();
+    await database.delete('goals', where: 'id = ?', whereArgs: [id]);
+  }
+
   Future<void> deleteAll() async {
     final database = await _database();
     await database.delete('goals');
@@ -194,6 +208,7 @@ class GoalStore {
           'text': row.text,
           'verification': row.verification,
           'response_json': row.responseJson,
+          'penalty': row.penalty,
           'created_at': row.createdAt.millisecondsSinceEpoch,
           'start_at': row.startAt.millisecondsSinceEpoch,
           'end_at': row.endAt.millisecondsSinceEpoch,
@@ -237,7 +252,7 @@ class GoalStore {
   Future<Database> _open() async {
     return openDatabase(
       await _databasePath(),
-      version: 4,
+      version: 5,
       onCreate: _createGoals,
       onUpgrade: _upgradeGoals,
     );
@@ -259,6 +274,7 @@ Future<void> _createGoals(Database database, int version) {
       text TEXT NOT NULL,
       verification TEXT NOT NULL,
       response_json TEXT NOT NULL,
+      penalty TEXT NOT NULL DEFAULT 'none',
       created_at INTEGER NOT NULL,
       start_at INTEGER,
       end_at INTEGER,
@@ -291,6 +307,11 @@ Future<void> _upgradeGoals(
       "ALTER TABLE goals ADD COLUMN verdict_reason TEXT NOT NULL DEFAULT ''",
     );
     await database.execute('ALTER TABLE goals ADD COLUMN verified_at INTEGER');
+  }
+  if (oldVersion < 5) {
+    await database.execute(
+      "ALTER TABLE goals ADD COLUMN penalty TEXT NOT NULL DEFAULT 'none'",
+    );
   }
 }
 
@@ -325,6 +346,7 @@ StoredGoal _storedGoal(Map<String, Object?> row) {
     text: row['text']! as String,
     verification: row['verification']! as String,
     responseJson: row['response_json']! as String,
+    penalty: row['penalty'] as String? ?? 'none',
     createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at']! as int),
     startAt: _dateTime(row['start_at']),
     endAt: _dateTime(row['end_at']),

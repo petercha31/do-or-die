@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'goal_time_label.dart';
+import 'penalty_option.dart';
 import 'services/gemini/verification_options.dart';
 import 'services/goals/registration_schedule.dart';
 import 'widgets/app_button.dart';
@@ -13,6 +14,7 @@ class RegisteredGoal {
     required this.responseJson,
     required this.startAt,
     required this.endAt,
+    required this.penalty,
   });
 
   final String text;
@@ -20,6 +22,7 @@ class RegisteredGoal {
   final String responseJson;
   final DateTime startAt;
   final DateTime endAt;
+  final String penalty;
 }
 
 class GoalRegisterScreen extends StatelessWidget {
@@ -30,6 +33,7 @@ class GoalRegisterScreen extends StatelessWidget {
     required this.responseJson,
     required this.startAt,
     required this.endAt,
+    required this.penalty,
   });
 
   final String sentence;
@@ -37,6 +41,7 @@ class GoalRegisterScreen extends StatelessWidget {
   final String responseJson;
   final DateTime startAt;
   final DateTime endAt;
+  final PenaltyOption penalty;
 
   GoalSchedule _scheduleAt(DateTime registeredAt) {
     return scheduleAtRegistration(
@@ -56,6 +61,7 @@ class GoalRegisterScreen extends StatelessWidget {
         responseJson: responseJson,
         startAt: schedule.startAt,
         endAt: schedule.endAt,
+        penalty: penalty.code,
       ),
     );
   }
@@ -89,6 +95,12 @@ class GoalRegisterScreen extends StatelessWidget {
               const SizedBox(height: 4),
               Text(option.description),
             ],
+            const SizedBox(height: 24),
+            const SectionLabel('패널티'),
+            const SizedBox(height: 8),
+            Text(penalty.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(penalty.description),
             const SizedBox(height: 24),
             AppButton(
               label: '등록',

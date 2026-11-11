@@ -4,6 +4,7 @@ import 'services/gemini/api_key.dart';
 import 'services/gemini/gemini_service.dart';
 import 'services/gemini/prompts.dart';
 import 'goal_register_screen.dart';
+import 'penalty_screen.dart';
 import 'services/gemini/verification_options.dart';
 import 'widgets/app_button.dart';
 import 'widgets/section_label.dart';
@@ -134,7 +135,7 @@ class _GeminiResponseScreenState extends State<GeminiResponseScreen> {
     setState(() => _selectedIndex = index);
     final registered = await Navigator.of(context).push<RegisteredGoal>(
       MaterialPageRoute<RegisteredGoal>(
-        builder: (context) => GoalRegisterScreen(
+        builder: (context) => PenaltyScreen(
           sentence: widget.sentence,
           option: _options[index],
           responseJson: _options[index].json,

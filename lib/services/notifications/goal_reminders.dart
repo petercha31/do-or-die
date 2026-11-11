@@ -63,6 +63,11 @@ class GoalReminders {
     );
   }
 
+  Future<void> cancel(int id) async {
+    await _ready();
+    await _plugin.cancel(id: id);
+  }
+
   Future<void> cancelAll() async {
     await _ready();
     await _plugin.cancelAllPendingNotifications();

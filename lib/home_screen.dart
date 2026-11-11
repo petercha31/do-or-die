@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'calendar_screen.dart';
 import 'gemini_response_screen.dart';
 import 'login_screen.dart';
+import 'permission_settings_screen.dart';
 import 'goal_detail_screen.dart';
 import 'goal_time_label.dart';
 import 'goal_register_screen.dart';
@@ -27,6 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _inputFocus = FocusNode();
   final _goals = <StoredGoal>[];
   Future<void> _goalActions = Future<void>.value();
+  var _refreshingAccount = false;
 
   @override
   void initState() {
@@ -88,6 +90,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (context) => const PermissionSettingsScreen()),
+    );
+  }
+
   Future<void> _openLogin() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(builder: (context) => const LoginScreen()),
@@ -113,6 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
         registered.text,
         registered.verificationTitle,
         registered.responseJson,
+        registered.penalty,
         startAt: registered.startAt,
         endAt: registered.endAt,
       ),
@@ -122,7 +131,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _saveGoal(
     String text,
     String verification,
-    String responseJson, {
+    String responseJson,
+    String penalty, {
     required DateTime startAt,
     required DateTime endAt,
   }) async {
@@ -132,6 +142,7 @@ class _HomeScreenState extends State<HomeScreen> {
         text: text,
         verification: verification,
         responseJson: responseJson,
+        penalty: penalty,
         startAt: startAt,
         endAt: endAt,
       );
@@ -164,6 +175,32 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     _queueGoalAction(_loadGoals);
+  }
+
+  void _onRefreshAccountGoals() {
+    if (_refreshingAccount) {
+      return;
+    }
+    setState(() => _refreshingAccount = true);
+    _queueGoalAction(_refreshAccountGoals);
+  }
+
+  Future<void> _refreshAccountGoals() async {
+    try {
+      await GoalSyncService.refreshAccountGoals();
+      if (!mounted) {
+        return;
+      }
+      await _loadGoalsSkippingServer();
+      _showMessage('목록을 가져왔습니다');
+    } catch (error, stackTrace) {
+      logSyncError('_refreshAccountGoals', error, stackTrace);
+      _showMessage('목록을 가져오지 못했습니다: $error');
+    } finally {
+      if (mounted) {
+        setState(() => _refreshingAccount = false);
+      }
+    }
   }
 
   Future<void> _fetchTestGoals() async {
@@ -216,6 +253,19 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Widget _listAction(String label, VoidCallback? onPressed) {
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: Theme.of(context).colorScheme.primary,
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      ),
+      child: Text(label),
+    );
+  }
+
   void _showMessage(String message) {
     if (!mounted) {
       return;
@@ -241,37 +291,32 @@ class _HomeScreenState extends State<HomeScreen> {
                 day: today,
                 onCalendarTap: _openCalendar,
                 onLoginTap: _openLogin,
+                onSettingsTap: _openSettings,
               ),
               const SizedBox(height: 32),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SectionLabel('목록'),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: () => _queueGoalAction(_fetchTestGoals),
-                    style: TextButton.styleFrom(
-                      foregroundColor: Theme.of(context).colorScheme.primary,
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      children: [
+                        _listAction(
+                          _refreshingAccount ? '업데이트 중' : '목록 업데이트',
+                          _refreshingAccount ? null : _onRefreshAccountGoals,
+                        ),
+                        _listAction(
+                          '테스트 목록 가져오기',
+                          () => _queueGoalAction(_fetchTestGoals),
+                        ),
+                        _listAction(
+                          '전체 지우기',
+                          () => _queueGoalAction(_clearGoals),
+                        ),
+                      ],
                     ),
-                    child: const Text('테스트 목록 가져오기'),
-                  ),
-                  TextButton(
-                    onPressed: () => _queueGoalAction(_clearGoals),
-                    style: TextButton.styleFrom(
-                      foregroundColor: Theme.of(context).colorScheme.primary,
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                    ),
-                    child: const Text('전체 지우기'),
                   ),
                 ],
               ),
@@ -314,11 +359,13 @@ class _HomeHeader extends StatelessWidget {
     required this.day,
     required this.onCalendarTap,
     required this.onLoginTap,
+    required this.onSettingsTap,
   });
 
   final int day;
   final VoidCallback onCalendarTap;
   final VoidCallback onLoginTap;
+  final VoidCallback onSettingsTap;
 
   @override
   Widget build(BuildContext context) {
@@ -361,6 +408,8 @@ class _HomeHeader extends StatelessWidget {
             ],
           ),
         ),
+        _SettingsMark(onTap: onSettingsTap),
+        const SizedBox(width: 8),
         _ProfileMark(onTap: onLoginTap),
       ],
     );
@@ -404,6 +453,37 @@ class _DateBox extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsMark extends StatelessWidget {
+  const _SettingsMark({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: '설정',
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white24, width: 2),
+            ),
+            child: const Icon(Icons.settings_outlined, size: 32),
           ),
         ),
       ),
