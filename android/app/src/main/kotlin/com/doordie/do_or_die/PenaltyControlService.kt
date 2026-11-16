@@ -21,7 +21,8 @@ import android.view.WindowManager
 import android.widget.TextView
 
 /**
- * 사용 정보로 앞에 나온 앱을 보고, 막힌 앱이면 홈으로 보낸 뒤 차단 화면을 띄운다.
+ * 사용 정보로 앞에 나온 앱을 보고, 막힌 앱이면 통제 화면으로 연다.
+ * 그 화면이 앞에 오기 전에는 같은 문구의 오버레이로 막힌 앱을 가린다.
  */
 class PenaltyControlService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -32,7 +33,7 @@ class PenaltyControlService : Service() {
         }
     }
     private var overlay: TextView? = null
-    private var lastHomeAt = 0L
+    private var lastOpenAt = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -90,7 +91,7 @@ class PenaltyControlService : Service() {
         return builder
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
             .setContentTitle("패널티 통제 중")
-            .setContentText("막힌 앱을 열면 홈으로 돌아갑니다")
+            .setContentText("막힌 앱을 열면 통제 화면으로 이동합니다")
             .setOngoing(true)
             .build()
     }
@@ -107,8 +108,16 @@ class PenaltyControlService : Service() {
             hideOverlay()
             return
         }
-        sendHome()
-        showOverlay(plan.code)
+        val freshOverlay = try {
+            showOverlay()
+        } catch (_: RuntimeException) {
+            false
+        }
+        if (freshOverlay) {
+            handler.post { openControlScreen() }
+        } else {
+            openControlScreen()
+        }
     }
 
     private fun foregroundPackage(): String? {
@@ -132,28 +141,35 @@ class PenaltyControlService : Service() {
         return latest
     }
 
-    private fun sendHome() {
+    private fun openControlScreen() {
         val now = android.os.SystemClock.elapsedRealtime()
-        if (now - lastHomeAt < HOME_INTERVAL_MS) {
+        if (now - lastOpenAt < OPEN_INTERVAL_MS) {
             return
         }
-        lastHomeAt = now
-        startActivity(
-            Intent(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_HOME)
-                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        lastOpenAt = now
+        try {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_OPEN_CONTROL, true)
+                    .putExtra("route", CONTROL_SCREEN_ROUTE)
+                    .addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP,
+                    ),
+            )
+        } catch (_: RuntimeException) {
+            // 화면을 당장 못 열어도 오버레이가 같은 문구를 유지한다.
+        }
     }
 
-    private fun showOverlay(code: String) {
+    private fun showOverlay(): Boolean {
         val windowManager = getSystemService(WindowManager::class.java)
-        val existing = overlay
-        if (existing != null) {
-            existing.text = blockMessage(code)
-            return
+        if (overlay != null) {
+            return false
         }
         val view = TextView(this).apply {
-            text = blockMessage(code)
+            text = CONTROL_MESSAGE
             setTextColor(Color.WHITE)
             textSize = 20f
             gravity = Gravity.CENTER
@@ -175,6 +191,7 @@ class PenaltyControlService : Service() {
         )
         windowManager.addView(view, params)
         overlay = view
+        return true
     }
 
     private fun hideOverlay() {
@@ -193,7 +210,9 @@ class PenaltyControlService : Service() {
         private const val NOTIFICATION_ID = 42
         private const val POLL_INTERVAL_MS = 400L
         private const val EVENT_WINDOW_MS = 5_000L
-        private const val HOME_INTERVAL_MS = 800L
+        private const val OPEN_INTERVAL_MS = 800L
+        private const val CONTROL_MESSAGE = "통제중입니다"
+        private const val CONTROL_SCREEN_ROUTE = "/control"
 
         fun hasUsageAccess(context: Context): Boolean {
             val appOps = context.getSystemService(AppOpsManager::class.java) ?: return false
@@ -212,15 +231,6 @@ class PenaltyControlService : Service() {
                 )
             }
             return mode == AppOpsManager.MODE_ALLOWED
-        }
-
-        private fun blockMessage(code: String): String {
-            return when (code) {
-                PenaltyEnforcement.CODE_YOUTUBE -> "통제 중에는 유튜브를 열 수 없습니다"
-                PenaltyEnforcement.CODE_SNS -> "통제 중에는 유튜브, 인스타그램, 페이스북을 열 수 없습니다"
-                PenaltyEnforcement.CODE_COMMUNICATION -> "통제 중에는 허용된 앱만 열 수 있습니다"
-                else -> "통제 중에는 이 앱을 열 수 없습니다"
-            }
         }
     }
 }

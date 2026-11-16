@@ -1,4 +1,5 @@
 import 'package:do_or_die/calendar_screen.dart';
+import 'package:do_or_die/control_screen.dart';
 import 'package:do_or_die/main.dart';
 import 'package:do_or_die/penalty_status_screen.dart';
 import 'package:do_or_die/permission_settings_screen.dart';
@@ -180,5 +181,41 @@ void main() {
     expect(find.text('로그인'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, '카카오로 로그인'), findsOneWidget);
     await settleDatabase(tester);
+  });
+
+  testWidgets('통제 화면의 홈 화면 버튼은 홈으로 돌아간다', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            return Scaffold(
+              body: TextButton(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (context) => const ControlScreen(),
+                    ),
+                  );
+                },
+                child: const Text('열기'),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('통제중입니다'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '홈 화면'), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+
+    await tester.tap(find.text('홈 화면'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('통제중입니다'), findsNothing);
+    expect(find.text('열기'), findsOneWidget);
   });
 }

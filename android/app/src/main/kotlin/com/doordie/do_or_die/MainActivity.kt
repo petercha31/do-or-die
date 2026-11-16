@@ -12,29 +12,49 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var cameraResult: MethodChannel.Result? = null
+    private var channel: MethodChannel? = null
+    private var openControlPending = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "startYoutubeBlock" -> applyPenalty(PenaltyEnforcement.CODE_YOUTUBE, result)
-                    "stopYoutubeBlock" -> applyPenalty(PenaltyEnforcement.CODE_NONE, result)
-                    "applyPenalty" -> applyPenalty(call.argument<String>("code"), result)
-                    "permissionStatus" -> result.success(DevicePermissions.status(this))
-                    "openUsageAccessSettings" -> {
-                        startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                        result.success(null)
-                    }
-                    "openOverlaySettings" -> {
-                        startActivity(overlaySettingsIntent())
-                        result.success(null)
-                    }
-                    "openExactAlarmSettings" -> openExactAlarmSettings(result)
-                    "requestCamera" -> requestCamera(result)
-                    else -> result.notImplemented()
+        if (intent?.getBooleanExtra(EXTRA_OPEN_CONTROL, false) == true) {
+            openControlPending = true
+        }
+        channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+        channel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "startYoutubeBlock" -> applyPenalty(PenaltyEnforcement.CODE_YOUTUBE, result)
+                "stopYoutubeBlock" -> applyPenalty(PenaltyEnforcement.CODE_NONE, result)
+                "applyPenalty" -> applyPenalty(call.argument<String>("code"), result)
+                "consumeOpenControl" -> {
+                    val pending = openControlPending
+                    openControlPending = false
+                    result.success(pending)
                 }
+                "permissionStatus" -> result.success(DevicePermissions.status(this))
+                "openUsageAccessSettings" -> {
+                    startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                    result.success(null)
+                }
+                "openOverlaySettings" -> {
+                    startActivity(overlaySettingsIntent())
+                    result.success(null)
+                }
+                "openExactAlarmSettings" -> openExactAlarmSettings(result)
+                "requestCamera" -> requestCamera(result)
+                else -> result.notImplemented()
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (!intent.getBooleanExtra(EXTRA_OPEN_CONTROL, false)) {
+            return
+        }
+        openControlPending = true
+        channel?.invokeMethod("openControl", null)
     }
 
     private fun applyPenalty(code: String?, result: MethodChannel.Result) {
@@ -111,6 +131,7 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        const val EXTRA_OPEN_CONTROL = "open_control"
         private const val CHANNEL = "do_or_die/app_block"
         private const val REQUEST_CAMERA = 4101
     }

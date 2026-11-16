@@ -60,7 +60,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="사용자가 고른 패널티 동안 막힌 앱이 앞에 나오면 홈으로 보내고 차단 화면을 띄웁니다." />
+                android:value="사용자가 고른 패널티 동안 막힌 앱이 앞에 나오면 통제 화면으로 이동합니다." />
         </service>
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
