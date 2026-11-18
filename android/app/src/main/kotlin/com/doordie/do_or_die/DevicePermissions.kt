@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 
@@ -17,7 +18,13 @@ object DevicePermissions {
                     PackageManager.PERMISSION_GRANTED
                 ),
             "exactAlarm" to canScheduleExactAlarm(context),
+            "batteryUnrestricted" to isBatteryUnrestricted(context),
         )
+    }
+
+    private fun isBatteryUnrestricted(context: Context): Boolean {
+        val power = context.getSystemService(PowerManager::class.java) ?: return false
+        return power.isIgnoringBatteryOptimizations(context.packageName)
     }
 
     private fun canScheduleExactAlarm(context: Context): Boolean {

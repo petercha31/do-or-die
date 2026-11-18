@@ -1,14 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
-import 'control_screen.dart';
-import 'home_screen.dart';
 import 'services/api/goal_sync.dart';
 import 'services/api/server_login.dart';
 import 'services/api/session_token.dart';
 import 'services/api/sync_log.dart';
 import 'services/kakao/kakao_login.dart';
+import 'ui/ui_catalog.dart';
+import 'ui/ui_switch.dart';
+import 'ui/ui_version.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +28,7 @@ Future<void> main() async {
   } catch (error, stackTrace) {
     logSyncError('main server login', error, stackTrace);
   }
+  await UiVersion.load();
   runApp(const DoOrDieApp());
 }
 
@@ -39,7 +42,7 @@ class DoOrDieApp extends StatefulWidget {
 class _DoOrDieAppState extends State<DoOrDieApp> with WidgetsBindingObserver {
   static const _channel = MethodChannel('do_or_die/app_block');
 
-  final _navigatorKey = GlobalKey<NavigatorState>();
+  var _navigatorKey = GlobalKey<NavigatorState>();
   var _handledLaunchRoute = false;
   var _controlOpen = false;
 
@@ -56,6 +59,11 @@ class _DoOrDieAppState extends State<DoOrDieApp> with WidgetsBindingObserver {
       _openLaunchRoute();
       _consumePendingControl();
     });
+    UiVersion.load().then((_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
   }
 
   void _openLaunchRoute() {
@@ -64,7 +72,7 @@ class _DoOrDieAppState extends State<DoOrDieApp> with WidgetsBindingObserver {
     }
     _handledLaunchRoute = true;
     if (WidgetsBinding.instance.platformDispatcher.defaultRouteName ==
-        ControlScreen.routeName) {
+        controlRouteName) {
       _openControl();
     }
   }
@@ -108,8 +116,8 @@ class _DoOrDieAppState extends State<DoOrDieApp> with WidgetsBindingObserver {
     navigator
         .push<void>(
           MaterialPageRoute<void>(
-            settings: const RouteSettings(name: ControlScreen.routeName),
-            builder: (context) => const ControlScreen(),
+            settings: const RouteSettings(name: controlRouteName),
+            builder: (context) => controlFor(UiVersion.current),
           ),
         )
         .whenComplete(() {
@@ -117,13 +125,18 @@ class _DoOrDieAppState extends State<DoOrDieApp> with WidgetsBindingObserver {
         });
   }
 
+  void _toggleUi() {
+    setState(() {
+      _controlOpen = false;
+      _navigatorKey = GlobalKey<NavigatorState>();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    const background = Color(0xFF101218);
-    const surface = Color(0xFF1B1E27);
-    const red = Color(0xFFE23B3B);
-
+    final ui = UiVersion.current;
     return MaterialApp(
+      key: ValueKey(ui),
       title: 'TO DO OR DIE',
       locale: const Locale('ko'),
       localizationsDelegates: const [
@@ -132,42 +145,25 @@ class _DoOrDieAppState extends State<DoOrDieApp> with WidgetsBindingObserver {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [Locale('ko')],
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: background,
-        colorScheme: const ColorScheme.dark(
-          primary: red,
-          onPrimary: Colors.white,
-          surface: surface,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: surface,
-          hintStyle: const TextStyle(color: Colors.white38),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide.none,
-          ),
-        ),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            backgroundColor: red,
-            foregroundColor: Colors.white,
-            disabledBackgroundColor: const Color(0xFF3A2A2A),
-            disabledForegroundColor: Colors.white38,
-            minimumSize: const Size.fromHeight(52),
-            textStyle: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-          ),
-        ),
-      ),
+      theme: themeFor(ui),
       navigatorKey: _navigatorKey,
-      home: const HomeScreen(),
+      builder: (context, child) {
+        if (!kDebugMode || child == null) {
+          return child ?? const SizedBox.shrink();
+        }
+        final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+        return Stack(
+          children: [
+            child,
+            Positioned(
+              left: 16,
+              bottom: 16 + bottomInset,
+              child: UiVersionSwitch(onChanged: _toggleUi),
+            ),
+          ],
+        );
+      },
+      home: homeFor(ui),
     );
   }
 }

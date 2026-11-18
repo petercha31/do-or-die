@@ -1,4 +1,4 @@
-import 'package:do_or_die/goal_detail_screen.dart';
+import 'package:do_or_die/ui/a/goal_detail_screen.dart';
 import 'package:do_or_die/services/goals/goal_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -4,17 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'goal_time_label.dart';
-import 'penalty_option.dart';
-import 'services/api/goal_sync.dart';
-import 'services/gemini/api_key.dart';
-import 'services/gemini/gemini_service.dart';
-import 'services/gemini/prompts.dart';
-import 'services/gemini/verification_options.dart';
-import 'services/goals/goal_store.dart';
-import 'services/notifications/goal_reminders.dart';
+import '../../penalty_option.dart';
+import '../../services/api/goal_sync.dart';
+import '../../services/gemini/api_key.dart';
+import '../../services/gemini/gemini_service.dart';
+import '../../services/gemini/prompts.dart';
+import '../../services/gemini/verification_options.dart';
+import '../../services/goals/goal_store.dart';
+import '../../services/notifications/goal_reminders.dart';
 import 'widgets/app_button.dart';
 import 'widgets/section_label.dart';
-import 'youtube_blocker.dart';
+import '../../youtube_blocker.dart';
 
 Future<void> openGoalDetail(BuildContext context, StoredGoal goal) {
   return Navigator.of(context).push(

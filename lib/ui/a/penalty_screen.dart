@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'goal_register_screen.dart';
-import 'penalty_option.dart';
-import 'services/gemini/verification_options.dart';
+import '../../penalty_option.dart';
+import '../../services/gemini/verification_options.dart';
 import 'widgets/section_label.dart';
 
 class PenaltyScreen extends StatelessWidget {

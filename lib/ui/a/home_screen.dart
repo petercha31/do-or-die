@@ -9,10 +9,10 @@ import 'permission_settings_screen.dart';
 import 'goal_detail_screen.dart';
 import 'goal_time_label.dart';
 import 'goal_register_screen.dart';
-import 'services/api/goal_sync.dart';
-import 'services/api/sync_log.dart';
-import 'services/goals/goal_store.dart';
-import 'services/notifications/goal_reminders.dart';
+import '../../services/api/goal_sync.dart';
+import '../../services/api/sync_log.dart';
+import '../../services/goals/goal_store.dart';
+import '../../services/notifications/goal_reminders.dart';
 import 'widgets/app_button.dart';
 import 'widgets/section_label.dart';
 

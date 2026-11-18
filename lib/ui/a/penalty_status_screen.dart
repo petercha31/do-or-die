@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import 'penalty_option.dart';
-import 'services/goals/goal_store.dart';
-import 'services/penalty/penalty_blocker.dart';
-import 'services/penalty/penalty_enforcement.dart';
+import '../../penalty_option.dart';
+import '../../services/goals/goal_store.dart';
+import '../../services/penalty/penalty_blocker.dart';
+import '../../services/penalty/penalty_enforcement.dart';
 import 'widgets/section_label.dart';
 
 /// 이 화면에서 테스트로 고른 패널티. 앱을 다시 열면 비운다.

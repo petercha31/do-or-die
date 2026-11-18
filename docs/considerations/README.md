@@ -6,4 +6,5 @@
 
 | 문서 | 내용 |
 | --- | --- |
-| [penalty-control.md](penalty-control.md) | 패널티로 기기 앱을 막는 범위와 적용 시점 |
+| [penalty-control.md](penalty-control.md) | 패널티로 기기 앱을 막는 범위, 적용 시점, 프로세스가 죽은 뒤의 복귀 |
+| [ui.md](ui.md) | 지금 화면과, 아직 정하지 않은 화면 질문 |

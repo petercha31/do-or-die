@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:do_or_die/goal_time_label.dart';
+import 'package:do_or_die/ui/a/goal_time_label.dart';
 
 void main() {
   final now = DateTime(2026, 10, 26, 19);

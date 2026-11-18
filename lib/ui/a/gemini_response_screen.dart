@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'services/gemini/api_key.dart';
-import 'services/gemini/gemini_service.dart';
-import 'services/gemini/prompts.dart';
+import '../../services/gemini/api_key.dart';
+import '../../services/gemini/gemini_service.dart';
+import '../../services/gemini/prompts.dart';
 import 'goal_register_screen.dart';
 import 'penalty_screen.dart';
-import 'services/gemini/verification_options.dart';
+import '../../services/gemini/verification_options.dart';
 import 'widgets/app_button.dart';
 import 'widgets/section_label.dart';
 

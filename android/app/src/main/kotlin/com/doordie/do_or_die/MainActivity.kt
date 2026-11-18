@@ -1,9 +1,11 @@
 package com.doordie.do_or_die
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
@@ -41,6 +43,7 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "openExactAlarmSettings" -> openExactAlarmSettings(result)
+                "openBatterySettings" -> openBatterySettings(result)
                 "requestCamera" -> requestCamera(result)
                 else -> result.notImplemented()
             }
@@ -62,6 +65,7 @@ class MainActivity : FlutterActivity() {
         val active = ControlPreferences.penalty(this)
         val service = Intent(this, PenaltyControlService::class.java)
         if (active == PenaltyEnforcement.CODE_NONE) {
+            PenaltyControlService.cancelRestart(this)
             stopService(service)
             result.success("stopped")
             return
@@ -91,6 +95,22 @@ class MainActivity : FlutterActivity() {
                 Uri.parse("package:$packageName"),
             ),
         )
+        result.success(null)
+    }
+
+    private fun openBatterySettings(result: MethodChannel.Result) {
+        val power = getSystemService(PowerManager::class.java)
+        val unrestricted = power?.isIgnoringBatteryOptimizations(packageName) == true
+        val direct = Intent(
+            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            Uri.parse("package:$packageName"),
+        )
+        val list = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        try {
+            startActivity(if (unrestricted) list else direct)
+        } catch (_: ActivityNotFoundException) {
+            startActivity(list)
+        }
         result.success(null)
     }
 

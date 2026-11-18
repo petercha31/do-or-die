@@ -2,11 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'penalty_status_screen.dart';
-import 'services/api/goal_sync.dart';
-import 'services/api/server_login.dart';
-import 'services/api/session_token.dart';
-import 'services/api/sync_log.dart';
-import 'services/kakao/kakao_login.dart';
+import '../../services/api/goal_sync.dart';
+import '../../services/api/server_login.dart';
+import '../../services/api/session_token.dart';
+import '../../services/api/sync_log.dart';
+import '../../services/kakao/kakao_login.dart';
 import 'widgets/app_button.dart';
 import 'widgets/section_label.dart';
 

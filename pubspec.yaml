@@ -69,8 +69,10 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/
     - .env
+    - assets/a/
+    - assets/a/icon/
+    - assets/b/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

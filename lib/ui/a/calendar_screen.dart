@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'goal_detail_screen.dart';
 import 'goal_time_label.dart';
-import 'services/goals/goal_store.dart';
+import '../../services/goals/goal_store.dart';
 import 'widgets/section_label.dart';
 
 class CalendarScreen extends StatefulWidget {

@@ -1,7 +1,9 @@
 package com.doordie.do_or_die
 
+import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.app.Notification
+import android.app.PendingIntent
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
@@ -16,9 +18,11 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 
 /**
  * 사용 정보로 앞에 나온 앱을 보고, 막힌 앱이면 통제 화면으로 연다.
@@ -54,7 +58,19 @@ class PenaltyControlService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(tick)
         hideOverlay()
+        if (ControlPreferences.penalty(this) == PenaltyEnforcement.CODE_NONE) {
+            cancelRestart(this)
+        } else {
+            scheduleRestart(this)
+        }
         super.onDestroy()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (ControlPreferences.penalty(this) != PenaltyEnforcement.CODE_NONE) {
+            scheduleRestart(this)
+        }
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onBind(intent: Intent?) = null
@@ -232,5 +248,55 @@ class PenaltyControlService : Service() {
             }
             return mode == AppOpsManager.MODE_ALLOWED
         }
+
+        fun startIfActive(context: Context) {
+            if (ControlPreferences.penalty(context) == PenaltyEnforcement.CODE_NONE) {
+                return
+            }
+            try {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, PenaltyControlService::class.java),
+                )
+            } catch (_: RuntimeException) {
+                // 백그라운드 시작이 막히면 다음 알람이나 부팅에서 다시 시도한다.
+            }
+        }
+
+        fun scheduleRestart(context: Context) {
+            if (ControlPreferences.penalty(context) == PenaltyEnforcement.CODE_NONE) {
+                return
+            }
+            val alarm = context.getSystemService(AlarmManager::class.java) ?: return
+            val triggerAt = SystemClock.elapsedRealtime() + RESTART_DELAY_MS
+            val pending = restartPendingIntent(context)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarm.canScheduleExactAlarms()) {
+                alarm.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pending)
+                return
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarm.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pending)
+            } else {
+                alarm.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pending)
+            }
+        }
+
+        fun cancelRestart(context: Context) {
+            val alarm = context.getSystemService(AlarmManager::class.java) ?: return
+            alarm.cancel(restartPendingIntent(context))
+        }
+
+        private fun restartPendingIntent(context: Context): PendingIntent {
+            val intent = Intent(context, PenaltyRestartReceiver::class.java)
+            return PendingIntent.getBroadcast(
+                context,
+                RESTART_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
+        private const val RESTART_DELAY_MS = 3_000L
+        private const val RESTART_REQUEST_CODE = 4202
     }
 }

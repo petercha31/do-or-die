@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../ui_version.dart';
 import 'home_screen.dart';
 import 'widgets/app_button.dart';
 
@@ -7,7 +8,7 @@ import 'widgets/app_button.dart';
 class ControlScreen extends StatelessWidget {
   const ControlScreen({super.key});
 
-  static const routeName = '/control';
+  static const routeName = controlRouteName;
 
   void _openHome(BuildContext context) {
     final navigator = Navigator.of(context);

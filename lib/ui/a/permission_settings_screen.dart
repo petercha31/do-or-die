@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'services/permissions/device_permissions.dart';
+import '../../services/permissions/device_permissions.dart';
 import 'widgets/section_label.dart';
 
 class PermissionSettingsScreen extends StatelessWidget {
@@ -125,6 +125,13 @@ class _PermissionSettingsPageState extends State<PermissionSettingsPage>
           granted: _state.exactAlarm,
           busy: _busy,
           onPressed: () => _run(DevicePermissions.openExactAlarmSettings),
+        ),
+        _PermissionRow(
+          title: '배터리',
+          description: '제한을 끄면 재부팅하거나 앱을 닫아도 통제가 이어집니다.',
+          granted: _state.batteryUnrestricted,
+          busy: _busy,
+          onPressed: () => _run(DevicePermissions.openBatterySettings),
         ),
       ],
     );

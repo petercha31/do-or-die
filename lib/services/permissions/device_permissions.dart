@@ -6,12 +6,14 @@ class DevicePermissionState {
     this.overlay,
     this.camera,
     this.exactAlarm,
+    this.batteryUnrestricted,
   });
 
   final bool? usageAccess;
   final bool? overlay;
   final bool? camera;
   final bool? exactAlarm;
+  final bool? batteryUnrestricted;
 
   static const unknown = DevicePermissionState();
 }
@@ -32,6 +34,7 @@ class DevicePermissions {
         overlay: raw['overlay'],
         camera: raw['camera'],
         exactAlarm: raw['exactAlarm'],
+        batteryUnrestricted: raw['batteryUnrestricted'],
       );
     } on MissingPluginException {
       return DevicePermissionState.unknown;
@@ -48,6 +51,10 @@ class DevicePermissions {
 
   static Future<void> openExactAlarmSettings() {
     return _invoke('openExactAlarmSettings');
+  }
+
+  static Future<void> openBatterySettings() {
+    return _invoke('openBatterySettings');
   }
 
   static Future<String> requestCamera() async {

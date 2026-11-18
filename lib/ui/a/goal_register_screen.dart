@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'goal_time_label.dart';
-import 'penalty_option.dart';
-import 'services/gemini/verification_options.dart';
-import 'services/goals/registration_schedule.dart';
+import '../../penalty_option.dart';
+import '../../services/gemini/verification_options.dart';
+import '../../services/goals/registration_schedule.dart';
 import 'widgets/app_button.dart';
 import 'widgets/section_label.dart';
 
