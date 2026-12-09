@@ -16,6 +16,7 @@ import 'package:do_or_die/ui/b/settings_screen.dart';
 import 'package:do_or_die/ui/b/theme.dart';
 import 'package:do_or_die/ui/ui_version.dart';
 import 'package:do_or_die/services/notifications/goal_reminders.dart';
+import 'package:do_or_die/services/api/account_score.dart';
 import 'package:do_or_die/services/api/goal_sync.dart';
 import 'package:do_or_die/services/api/server_login.dart';
 import 'package:do_or_die/services/goals/goal_store.dart';
@@ -40,6 +41,8 @@ void main() {
     OnboardingGate.seen = false;
     FirstQuest.remember = false;
     FirstQuest.step = FirstQuestStep.photo;
+    AccountScore.remember = false;
+    AccountScore.score.value = 0;
     GoalSyncService.allowSync = false;
     ServerLogin.allowLogin = false;
     GoalReminders.allowSystemPrompt = false;
@@ -55,6 +58,8 @@ void main() {
     OnboardingGate.seen = false;
     FirstQuest.remember = true;
     FirstQuest.step = FirstQuestStep.photo;
+    AccountScore.remember = true;
+    AccountScore.score.value = 0;
     GoalSyncService.allowSync = true;
     ServerLogin.allowLogin = true;
     GoalReminders.allowSystemPrompt = true;
@@ -359,6 +364,18 @@ void main() {
       find.text('한 줄을 적은 것만으로 시작입니다. 이제 그 시간 안에 지키면 됩니다.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('B 홈은 계정 점수를 보여 준다', (WidgetTester tester) async {
+    AccountScore.score.value = 12;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: themeB(),
+        home: const ui_b.HomeScreen(schedules: []),
+      ),
+    );
+
+    expect(find.text('12점'), findsOneWidget);
   });
 
   testWidgets('B 홈 다짐 칸은 누르면 커지고 글자를 넣으면 안내가 사라진다', (

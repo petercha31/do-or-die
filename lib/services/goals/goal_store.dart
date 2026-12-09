@@ -164,6 +164,40 @@ class GoalStore {
     );
   }
 
+  /// 서버가 부여한 번호로 한 건을 저장한다. 같은 번호가 있으면 그 행을 바꾼다.
+  Future<StoredGoal> saveServerGoal(GoalServerRow row) async {
+    final database = await _database();
+    await database.transaction((txn) async {
+      await txn.insert('goals', {
+        'id': row.id,
+        'text': row.text,
+        'verification': row.verification,
+        'response_json': row.responseJson,
+        'penalty': row.penalty,
+        'created_at': row.createdAt.millisecondsSinceEpoch,
+        'start_at': row.startAt.millisecondsSinceEpoch,
+        'end_at': row.endAt.millisecondsSinceEpoch,
+        'verdict': row.verdict,
+        'verdict_reason': row.verdictReason,
+        'verified_at': row.verifiedAt?.millisecondsSinceEpoch,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      await _advanceGoalSequence(txn, row.id);
+    });
+    return StoredGoal(
+      id: row.id,
+      text: row.text,
+      verification: row.verification,
+      responseJson: row.responseJson,
+      penalty: row.penalty,
+      createdAt: row.createdAt,
+      startAt: row.startAt,
+      endAt: row.endAt,
+      verdict: row.verdict,
+      verdictReason: row.verdictReason,
+      verifiedAt: row.verifiedAt,
+    );
+  }
+
   Future<void> saveVerdict({
     required int id,
     required String verdict,
@@ -217,17 +251,7 @@ class GoalStore {
           'verified_at': row.verifiedAt?.millisecondsSinceEpoch,
         });
       }
-      try {
-        await txn.rawDelete("DELETE FROM sqlite_sequence WHERE name = 'goals'");
-        if (maxId > 0) {
-          await txn.rawInsert(
-            "INSERT INTO sqlite_sequence(name, seq) VALUES('goals', ?)",
-            [maxId],
-          );
-        }
-      } catch (_) {
-        // `sqlite_sequence` 없음(아직 auto_increment 미사용) 등은 무시
-      }
+      await _advanceGoalSequence(txn, maxId, force: true);
     });
   }
 
@@ -264,6 +288,31 @@ class GoalStore {
     }
     final directory = await getDatabasesPath();
     return join(directory, path);
+  }
+}
+
+Future<void> _advanceGoalSequence(
+  Transaction txn,
+  int id, {
+  bool force = false,
+}) async {
+  try {
+    final rows = await txn.rawQuery(
+      "SELECT seq FROM sqlite_sequence WHERE name = 'goals'",
+    );
+    final current = rows.isEmpty ? 0 : rows.first['seq'] as int? ?? 0;
+    if (!force && current >= id) {
+      return;
+    }
+    await txn.rawDelete("DELETE FROM sqlite_sequence WHERE name = 'goals'");
+    if (id > 0) {
+      await txn.rawInsert(
+        "INSERT INTO sqlite_sequence(name, seq) VALUES('goals', ?)",
+        [id],
+      );
+    }
+  } catch (_) {
+    // `sqlite_sequence` 없음(아직 auto_increment 미사용) 등은 무시
   }
 }
 

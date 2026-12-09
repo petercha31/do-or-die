@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'services/api/account_score.dart';
 import 'services/api/server_login.dart';
 import 'services/api/session_token.dart';
 import 'services/api/sync_log.dart';
@@ -17,9 +18,11 @@ Future<void> main() async {
   try {
     if (await kakaoAccessToken() == null) {
       await clearSessionToken();
+      await AccountScore.clear();
     } else {
       unawaited(_refreshServerSession());
     }
+    await AccountScore.load();
   } catch (error, stackTrace) {
     logSyncError('main server login', error, stackTrace);
   }

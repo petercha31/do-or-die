@@ -14,6 +14,29 @@ void main() {
     await GoalStore.instance.close();
   });
 
+  test('서버가 준 번호로 저장한다', () async {
+    final when = DateTime.utc(2026, 12, 9, 10);
+    final saved = await GoalStore.instance.saveServerGoal(
+      GoalServerRow(
+        id: 81,
+        text: '물 마시기',
+        verification: '사진',
+        responseJson: '{}',
+        createdAt: when,
+        startAt: when,
+        endAt: when.add(const Duration(hours: 1)),
+        verdict: '',
+        verdictReason: '',
+        penalty: 'none',
+      ),
+    );
+    final goals = await GoalStore.instance.list();
+
+    expect(saved.id, 81);
+    expect(goals.single.id, 81);
+    expect(goals.single.text, '물 마시기');
+  });
+
   test('목표를 저장하고 다시 읽는다', () async {
     const responseJson = '{"options":[{"title":"영수증"}]}';
     final saved = await GoalStore.instance.insert(
@@ -84,8 +107,14 @@ void main() {
       ),
     ];
 
-    expect(goalsOnDate(goals, DateTime(2026, 10, 19)).map((goal) => goal.text), ['이틀']);
-    expect(goalsOnDate(goals, DateTime(2026, 10, 20)).map((goal) => goal.text), ['이틀']);
+    expect(
+      goalsOnDate(goals, DateTime(2026, 10, 19)).map((goal) => goal.text),
+      ['이틀'],
+    );
+    expect(
+      goalsOnDate(goals, DateTime(2026, 10, 20)).map((goal) => goal.text),
+      ['이틀'],
+    );
     expect(goalsOnDate(goals, DateTime(2026, 10, 18)), isEmpty);
   });
 

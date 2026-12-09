@@ -112,7 +112,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
         submittedAt,
       );
       final verifiedAt = DateTime.now();
-      await GoalStore.instance.saveVerdict(
+      await GoalSyncService.saveVerdict(
         id: _goal.id,
         verdict: verdict.result,
         verdictReason: verdict.reason,

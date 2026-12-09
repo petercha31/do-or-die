@@ -62,8 +62,14 @@ class _DetailScreenState extends State<DetailScreen> {
           title: const Text('목표 삭제'),
           content: const Text('이 목표를 서버와 이 기기에서 지웁니다.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('취소')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('삭제')),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('취소'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('삭제'),
+            ),
           ],
         );
       },
@@ -113,9 +119,13 @@ class _DetailScreenState extends State<DetailScreen> {
     setState(() => _verifying = true);
     try {
       final image = await photo.readAsBytes();
-      final verdict = await _requestVerdict(image, photo.mimeType ?? 'image/jpeg', submittedAt);
+      final verdict = await _requestVerdict(
+        image,
+        photo.mimeType ?? 'image/jpeg',
+        submittedAt,
+      );
       final verifiedAt = DateTime.now();
-      await GoalStore.instance.saveVerdict(
+      await GoalSyncService.saveVerdict(
         id: _goal.id,
         verdict: verdict.result,
         verdictReason: verdict.reason,
@@ -152,18 +162,18 @@ class _DetailScreenState extends State<DetailScreen> {
     if (apiKey == null) {
       throw StateError('GEMINI_API_KEY가 없습니다');
     }
-    final response = await GeminiService(apiKey: apiKey).generateWithImage(
-      _verdictPrompt(submittedAt),
-      image,
-      mimeType,
-    );
+    final response = await GeminiService(
+      apiKey: apiKey,
+    ).generateWithImage(_verdictPrompt(submittedAt), image, mimeType);
     return parseVerificationVerdict(response ?? '');
   }
 
   String _verdictPrompt(DateTime submittedAt) {
     final startAt = _goal.startAt;
     final endAt = _goal.endAt;
-    final method = _goal.responseJson.isNotEmpty ? _goal.responseJson : _goal.verification;
+    final method = _goal.responseJson.isNotEmpty
+        ? _goal.responseJson
+        : _goal.verification;
     return '${GeminiPrompts.verifyEvidence}'
         '목표: ${_goal.text}\n'
         '인증 방법: $method\n'
@@ -187,7 +197,9 @@ class _DetailScreenState extends State<DetailScreen> {
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -222,7 +234,11 @@ class _DetailScreenState extends State<DetailScreen> {
                 const SizedBox(height: 6),
                 Text(
                   _goal.text,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BPalette.ink),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: BPalette.ink,
+                  ),
                 ),
               ],
             ),
@@ -235,11 +251,18 @@ class _DetailScreenState extends State<DetailScreen> {
                 BDivided(
                   children: [
                     if (_goal.startAt != null)
-                      BKeyValue(label: '인증 시작', value: scheduleStamp(_goal.startAt!)),
-                    if (endAt != null) BKeyValue(label: '인증 종료', value: scheduleStamp(endAt)),
+                      BKeyValue(
+                        label: '인증 시작',
+                        value: scheduleStamp(_goal.startAt!),
+                      ),
+                    if (endAt != null)
+                      BKeyValue(label: '인증 종료', value: scheduleStamp(endAt)),
                     if (_goal.verification.isNotEmpty)
                       BKeyValue(label: '인증 방법', value: _goal.verification),
-                    BKeyValue(label: '패널티', value: penaltyByCode(_goal.penalty).title),
+                    BKeyValue(
+                      label: '패널티',
+                      value: penaltyByCode(_goal.penalty).title,
+                    ),
                   ],
                 ),
                 if (status != null)
@@ -263,7 +286,10 @@ class _DetailScreenState extends State<DetailScreen> {
           ],
           if (_goal.verdictReason.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text(_goal.verdictReason, style: const TextStyle(color: BPalette.muted)),
+            Text(
+              _goal.verdictReason,
+              style: const TextStyle(color: BPalette.muted),
+            ),
           ],
         ],
       ),

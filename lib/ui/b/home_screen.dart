@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/api/account_score.dart';
 import '../../services/api/goal_sync.dart';
 import '../../services/api/sync_log.dart';
 import '../../services/goals/goal_store.dart';
@@ -163,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _save(RegisteredGoal registered) async {
     try {
-      final goal = await GoalStore.instance.insert(
+      final goal = await GoalSyncService.createGoal(
         text: registered.text,
         verification: registered.verificationTitle,
         responseJson: registered.responseJson,
@@ -199,8 +200,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           builder: (context) => PledgeQuestReward(sentence: registered.text),
         ),
       );
-    } catch (_) {
-      _showMessage('목표를 저장하지 못했습니다');
+    } catch (error) {
+      _showMessage('목표를 저장하지 못했습니다: $error');
     }
   }
 
@@ -280,13 +281,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           children: [
             Row(
               children: [
-                const Text(
-                  'do or die',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                    color: BPalette.ink,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'do or die',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        color: BPalette.ink,
+                      ),
+                    ),
+                    ValueListenableBuilder<int>(
+                      valueListenable: AccountScore.score,
+                      builder: (context, score, child) {
+                        return Text(
+                          '$score점',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: BPalette.accent,
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
                 const Spacer(),
                 IconButton(

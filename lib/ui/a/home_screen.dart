@@ -109,7 +109,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _openSettings() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (context) => const PermissionSettingsScreen()),
+      MaterialPageRoute<void>(
+        builder: (context) => const PermissionSettingsScreen(),
+      ),
     );
   }
 
@@ -155,7 +157,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }) async {
     late final StoredGoal goal;
     try {
-      goal = await GoalStore.instance.insert(
+      goal = await GoalSyncService.createGoal(
         text: text,
         verification: verification,
         responseJson: responseJson,
@@ -171,8 +173,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _controller.clear();
       });
       _inputFocus.unfocus();
-    } catch (_) {
-      _showMessage('목표를 저장하지 못했습니다');
+    } catch (error) {
+      _showMessage('목표를 저장하지 못했습니다: $error');
       return;
     }
     try {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/api/account_score.dart';
 import '../../services/api/goal_sync.dart';
 import '../../services/api/server_login.dart';
 import '../../services/api/session_token.dart';
@@ -58,7 +59,9 @@ class _AccountScreenState extends State<AccountScreen> {
       final now = DateTime.now();
       return goals
           .where(
-            (goal) => goal.penalty != 'none' && goalStatus(goal, now) == GoalStatus.during,
+            (goal) =>
+                goal.penalty != 'none' &&
+                goalStatus(goal, now) == GoalStatus.during,
           )
           .length;
     } catch (_) {
@@ -118,6 +121,7 @@ class _AccountScreenState extends State<AccountScreen> {
     try {
       await signOutKakao();
       await clearSessionToken();
+      await AccountScore.clear();
       if (mounted) {
         setState(() => _account = null);
       }
@@ -138,8 +142,14 @@ class _AccountScreenState extends State<AccountScreen> {
           title: const Text('로그인 정보 삭제'),
           content: const Text('카카오 연결을 끊고 이 기기에 저장된 로그인 정보를 지웁니다.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('취소')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('삭제')),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('취소'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('삭제'),
+            ),
           ],
         );
       },
@@ -151,6 +161,7 @@ class _AccountScreenState extends State<AccountScreen> {
     try {
       await deleteKakaoLogin();
       await clearSessionToken();
+      await AccountScore.clear();
       if (mounted) {
         setState(() => _account = null);
         _showMessage('로그인 정보를 지웠습니다');
@@ -168,7 +179,9 @@ class _AccountScreenState extends State<AccountScreen> {
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -222,6 +235,12 @@ class _AccountScreenState extends State<AccountScreen> {
               children: [
                 BKeyValue(label: '닉네임', value: account.nickname ?? '-'),
                 BKeyValue(label: '이메일', value: account.email ?? '-'),
+                ValueListenableBuilder<int>(
+                  valueListenable: AccountScore.score,
+                  builder: (context, score, child) {
+                    return BKeyValue(label: '점수', value: '$score');
+                  },
+                ),
                 BKeyValue(label: '로그인', value: '카카오'),
               ],
             ),
@@ -230,7 +249,10 @@ class _AccountScreenState extends State<AccountScreen> {
           BCard(
             padding: EdgeInsets.zero,
             child: ListTile(
-              title: const Text('패널티 현황', style: TextStyle(fontWeight: FontWeight.w700)),
+              title: const Text(
+                '패널티 현황',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -241,10 +263,16 @@ class _AccountScreenState extends State<AccountScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         child: Text(
                           '적용 중 $_activePenalties',
-                          style: const TextStyle(color: Colors.white, fontSize: 12),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                     ),
@@ -253,7 +281,9 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
               onTap: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (context) => const PenaltyStatusScreen()),
+                  MaterialPageRoute<void>(
+                    builder: (context) => const PenaltyStatusScreen(),
+                  ),
                 );
               },
             ),

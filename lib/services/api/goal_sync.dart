@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 
+import '../gemini/verification_options.dart';
 import '../goals/goal_store.dart';
 import 'api_base_url.dart';
 import 'sync_log.dart';
@@ -57,11 +58,7 @@ class GoalSyncService {
       throw StateError('액세스 토큰이 없습니다');
     }
     try {
-      await _fetchAndReplace(
-        base: base,
-        accessToken: access,
-        fillTest: false,
-      );
+      await _fetchAndReplace(base: base, accessToken: access, fillTest: false);
     } catch (error, stackTrace) {
       logSyncError('refreshAccountGoals POST goals/list', error, stackTrace);
       rethrow;
@@ -83,11 +80,7 @@ class GoalSyncService {
       throw StateError('액세스 토큰이 없습니다');
     }
     try {
-      await _fetchAndReplace(
-        base: base,
-        accessToken: access,
-        fillTest: true,
-      );
+      await _fetchAndReplace(base: base, accessToken: access, fillTest: true);
     } catch (error, stackTrace) {
       logSyncError('fetchGoalsNow POST goals/list', error, stackTrace);
       rethrow;
@@ -140,8 +133,63 @@ class GoalSyncService {
     }
   }
 
+  /// 서버에 목표를 만든 뒤 그 번호로 로컬 행을 저장한다.
+  static Future<StoredGoal> createGoal({
+    required String text,
+    required String verification,
+    required String responseJson,
+    required String penalty,
+    required DateTime startAt,
+    required DateTime endAt,
+  }) async {
+    final decoded = await _post('goals/create/', {
+      'text': text,
+      'verification': verification,
+      'responseJson': responseJson,
+      'penalty': penalty,
+      'startAt': localIso8601(startAt),
+      'endAt': localIso8601(endAt),
+    });
+    final goal = decoded['goal'];
+    if (goal is! Map) {
+      throw const FormatException('goal');
+    }
+    return GoalStore.instance.saveServerGoal(
+      GoalServerRow.fromJson(Map<String, dynamic>.from(goal)),
+    );
+  }
+
+  /// 서버에 판정을 저장한 뒤 로컬 행을 갱신한다.
+  static Future<void> saveVerdict({
+    required int id,
+    required String verdict,
+    required String verdictReason,
+    required DateTime verifiedAt,
+  }) async {
+    await _post('goals/verdict/', {
+      'id': id,
+      'verdict': verdict,
+      'verdictReason': verdictReason,
+      'verifiedAt': localIso8601(verifiedAt),
+    });
+    await GoalStore.instance.saveVerdict(
+      id: id,
+      verdict: verdict,
+      verdictReason: verdictReason,
+      verifiedAt: verifiedAt,
+    );
+  }
+
   /// 서버에서 그 목표를 지운 뒤에 로컬 행을 지운다.
   static Future<void> deleteGoal(int id) async {
+    await _post('goals/delete/', {'id': id});
+    await GoalStore.instance.delete(id);
+  }
+
+  static Future<Map<String, dynamic>> _post(
+    String path,
+    Map<String, Object?> payload,
+  ) async {
     final base = await apiBaseUrl();
     if (base == null) {
       throw StateError('.env에 API_BASE_URL을 설정하세요');
@@ -154,11 +202,11 @@ class GoalSyncService {
     if (access == null || access.isEmpty) {
       throw StateError('액세스 토큰이 없습니다');
     }
-    final uri = base.resolve('goals/delete/');
+    final uri = base.resolve(path);
     if (kDebugMode) {
       logSyncDebug('POST $uri');
     }
-    final client = HttpClient();
+    final client = HttpClient()..connectionTimeout = _connectTimeout;
     try {
       final request = await client.postUrl(uri);
       request.headers.set(
@@ -166,7 +214,7 @@ class GoalSyncService {
         'application/json; charset=utf-8',
       );
       final bodyBytes = Uint8List.fromList(
-        utf8.encode(jsonEncode({'accessToken': access, 'id': id})),
+        utf8.encode(jsonEncode({...payload, 'accessToken': access})),
       );
       request.contentLength = bodyBytes.length;
       request.add(bodyBytes);
@@ -175,12 +223,19 @@ class GoalSyncService {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw HttpException('${response.statusCode}: $body', uri: uri);
       }
+      if (body.isEmpty) {
+        return {};
+      }
+      final decoded = jsonDecode(body);
+      if (decoded is! Map) {
+        throw FormatException('json', body);
+      }
+      return Map<String, dynamic>.from(decoded);
     } catch (error, stackTrace) {
-      logSyncError('deleteGoal POST goals/delete', error, stackTrace);
+      logSyncError('POST $path', error, stackTrace);
       rethrow;
     } finally {
       client.close();
     }
-    await GoalStore.instance.delete(id);
   }
 }

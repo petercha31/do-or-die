@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'penalty_status_screen.dart';
+import '../../services/api/account_score.dart';
 import '../../services/api/goal_sync.dart';
 import '../../services/api/server_login.dart';
 import '../../services/api/session_token.dart';
@@ -86,6 +87,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await signOutKakao();
       await clearSessionToken();
+      await AccountScore.clear();
       if (!mounted) {
         return;
       }
@@ -133,6 +135,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await deleteKakaoLogin();
       await clearSessionToken();
+      await AccountScore.clear();
       if (!mounted) {
         return;
       }
@@ -185,7 +188,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _openPenaltyStatus() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (context) => const PenaltyStatusScreen()),
+      MaterialPageRoute<void>(
+        builder: (context) => const PenaltyStatusScreen(),
+      ),
     );
   }
 
@@ -227,7 +232,14 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          AppButton(label: _buttonLabel(signedIn: false, signingIn: _signingIn, signingOut: false), onPressed: _buttonAction()),
+          AppButton(
+            label: _buttonLabel(
+              signedIn: false,
+              signingIn: _signingIn,
+              signingOut: false,
+            ),
+            onPressed: _buttonAction(),
+          ),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.center,
@@ -272,7 +284,11 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 16),
           AppButton(
-            label: _buttonLabel(signedIn: true, signingIn: false, signingOut: _signingOut),
+            label: _buttonLabel(
+              signedIn: true,
+              signingIn: false,
+              signingOut: _signingOut,
+            ),
             onPressed: _buttonAction(),
           ),
           const SizedBox(height: 8),

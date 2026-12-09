@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../kakao/kakao_login.dart';
+import 'account_score.dart';
 import 'api_base_url.dart';
 import 'session_token.dart';
 import 'sync_log.dart';
@@ -30,12 +31,13 @@ class ServerLogin {
     if (access == null) {
       throw StateError('액세스 토큰이 없습니다');
     }
-    final token = await _postLogin(base: base, accessToken: access);
-    await writeSessionToken(token);
+    final session = await _postLogin(base: base, accessToken: access);
+    await writeSessionToken(session.token);
+    await AccountScore.write(session.score);
     return true;
   }
 
-  static Future<String> _postLogin({
+  static Future<({String token, int score})> _postLogin({
     required Uri base,
     required String accessToken,
   }) async {
@@ -66,15 +68,17 @@ class ServerLogin {
       }
       final token = decoded['token'];
       final createdAt = decoded['createdAt'];
+      final score = decoded['score'];
       if (token is! String ||
           token.isEmpty ||
           decoded['id'] is! int ||
           decoded['kakaoId'] is! int ||
+          score is! int ||
           createdAt is! String) {
         throw FormatException('login', body);
       }
       DateTime.parse(createdAt);
-      return token;
+      return (token: token, score: score);
     } finally {
       client.close();
     }
