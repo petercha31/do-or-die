@@ -13,26 +13,32 @@ import '../../services/api/goal_sync.dart';
 import '../../services/api/sync_log.dart';
 import '../../services/goals/goal_store.dart';
 import '../../services/notifications/goal_reminders.dart';
+import '../../widgets/reminder_delay_notice.dart';
 import 'widgets/app_button.dart';
 import 'widgets/section_label.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
+  static const inputCollapsedHeight = 48.0;
+  static const inputExpandedHeight = 148.0;
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _controller = TextEditingController();
   final _inputFocus = FocusNode();
   final _goals = <StoredGoal>[];
   Future<void> _goalActions = Future<void>.value();
   var _refreshingAccount = false;
+  var _keyboardInset = 0.0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _inputFocus.addListener(() {
       if (mounted) {
         setState(() {});
@@ -43,9 +49,20 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _inputFocus.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    final inset = views.isEmpty ? 0.0 : views.first.viewInsets.bottom;
+    if (_keyboardInset > 0 && inset == 0 && _inputFocus.hasFocus) {
+      _inputFocus.unfocus();
+    }
+    _keyboardInset = inset;
   }
 
   void _queueGoalAction(Future<void> Function() action) {
@@ -293,7 +310,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 onLoginTap: _openLogin,
                 onSettingsTap: _openSettings,
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 16),
+              const ReminderDelayNotice(),
+              const SizedBox(height: 16),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -327,17 +346,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: _GoalList(goals: _goals, onTap: _openGoal),
               ),
               const SizedBox(height: 12),
-              AnimatedSize(
+              AnimatedContainer(
+                key: const Key('goal-input'),
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOut,
-                alignment: Alignment.bottomCenter,
+                height: expanded
+                    ? HomeScreen.inputExpandedHeight
+                    : HomeScreen.inputCollapsedHeight,
                 child: TextField(
                   controller: _controller,
                   focusNode: _inputFocus,
-                  minLines: expanded ? 5 : 1,
-                  maxLines: expanded ? 8 : 1,
+                  expands: expanded,
+                  minLines: expanded ? null : 1,
+                  maxLines: expanded ? null : 1,
                   keyboardType: TextInputType.multiline,
                   textAlignVertical: TextAlignVertical.top,
+                  onTapOutside: (_) => _inputFocus.unfocus(),
                   decoration: const InputDecoration(
                     hintText: '해야 할 일을 입력',
                     alignLabelWithHint: true,

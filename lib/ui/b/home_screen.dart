@@ -11,6 +11,7 @@ import 'goal_status.dart';
 import 'registered_goal.dart';
 import 'settings_screen.dart';
 import 'verify_screen.dart';
+import '../../widgets/reminder_delay_notice.dart';
 import 'widgets/b_button.dart';
 import 'widgets/b_card.dart';
 import 'widgets/b_palette.dart';
@@ -19,6 +20,9 @@ import 'widgets/schedule_row.dart';
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.schedules});
 
+  static const pledgeFieldCollapsedHeight = 48.0;
+  static const pledgeFieldExpandedHeight = 148.0;
+
   /// 테스트를 위해 저장소 대신 이 목록을 보여 준다. 없으면 저장된 일정을 불러온다.
   final List<StoredGoal>? schedules;
 
@@ -26,16 +30,19 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _goals = <StoredGoal>[];
   final _pledgeController = TextEditingController();
   final _pledgeFocus = FocusNode();
   Future<void> _goalActions = Future<void>.value();
   var _refreshing = false;
+  var _keyboardInset = 0.0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _pledgeFocus.addListener(_onPledgeFocus);
     final schedules = widget.schedules;
     if (schedules != null) {
       _goals.addAll(schedules);
@@ -46,9 +53,27 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pledgeFocus.removeListener(_onPledgeFocus);
     _pledgeController.dispose();
     _pledgeFocus.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    final inset = views.isEmpty ? 0.0 : views.first.viewInsets.bottom;
+    if (_keyboardInset > 0 && inset == 0 && _pledgeFocus.hasFocus) {
+      _pledgeFocus.unfocus();
+    }
+    _keyboardInset = inset;
+  }
+
+  void _onPledgeFocus() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   void _queue(Future<void> Function() action) {
@@ -58,10 +83,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadGoals() async {
+    await _readLocal();
     try {
       await GoalSyncService.syncIfSignedIn();
     } catch (error, stackTrace) {
       logSyncError('b home syncIfSignedIn', error, stackTrace);
+      return;
     }
     await _readLocal();
   }
@@ -170,6 +197,39 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _pledgeField() {
+    return TextField(
+      controller: _pledgeController,
+      focusNode: _pledgeFocus,
+      expands: true,
+      maxLines: null,
+      keyboardType: TextInputType.multiline,
+      textAlignVertical: TextAlignVertical.top,
+      onTapOutside: (_) => _pledgeFocus.unfocus(),
+      style: const TextStyle(color: BPalette.ink),
+      decoration: InputDecoration(
+        hintText: '당신의 다짐은?',
+        hintStyle: const TextStyle(color: BPalette.muted),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        filled: true,
+        fillColor: BPalette.background,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: BPalette.line),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: BPalette.line),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: BPalette.accent),
+        ),
+      ),
+    );
+  }
+
   void _showMessage(String message) {
     if (!mounted) {
       return;
@@ -222,43 +282,17 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const SizedBox(height: 8),
+            const ReminderDelayNotice(bottom: 12),
             BCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text('오늘의 다짐', style: TextStyle(fontWeight: FontWeight.w700, color: BPalette.ink)),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _pledgeController,
-                          focusNode: _pledgeFocus,
-                          style: const TextStyle(color: BPalette.ink),
-                          decoration: InputDecoration(
-                            hintText: '당신의 다짐은?',
-                            hintStyle: const TextStyle(color: BPalette.muted),
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                            filled: true,
-                            fillColor: BPalette.background,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(color: BPalette.line),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(color: BPalette.line),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        width: 72,
-                        child: BButton(label: '등록', expand: false, onPressed: _register),
-                      ),
-                    ],
+                  _PledgeEntry(
+                    expanded: _pledgeFocus.hasFocus,
+                    field: _pledgeField(),
+                    button: BButton(label: '등록', expand: false, onPressed: _register),
                   ),
                 ],
               ),
@@ -314,6 +348,55 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PledgeEntry extends StatelessWidget {
+  const _PledgeEntry({required this.expanded, required this.field, required this.button});
+
+  final bool expanded;
+  final Widget field;
+  final Widget button;
+
+  static const _duration = Duration(milliseconds: 220);
+  static const _curve = Curves.easeOutCubic;
+  static const _gap = 8.0;
+  static const _buttonWidth = 72.0;
+  static const _buttonHeight = 48.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final fieldHeight = expanded
+        ? HomeScreen.pledgeFieldExpandedHeight
+        : HomeScreen.pledgeFieldCollapsedHeight;
+    return AnimatedContainer(
+      duration: _duration,
+      curve: _curve,
+      height: expanded ? fieldHeight + _gap + _buttonHeight : fieldHeight,
+      child: Stack(
+        children: [
+          AnimatedPositioned(
+            key: const Key('pledge-field'),
+            duration: _duration,
+            curve: _curve,
+            left: 0,
+            right: expanded ? 0 : _buttonWidth + _gap,
+            top: 0,
+            height: fieldHeight,
+            child: field,
+          ),
+          AnimatedPositioned(
+            duration: _duration,
+            curve: _curve,
+            right: 0,
+            bottom: 0,
+            width: _buttonWidth,
+            height: _buttonHeight,
+            child: button,
+          ),
+        ],
       ),
     );
   }

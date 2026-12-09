@@ -6,7 +6,10 @@ import 'widgets/b_page.dart';
 import 'widgets/b_palette.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.permissions});
+
+  /// 테스트를 위해 기기 권한 대신 이 값을 쓴다. 없으면 기기에서 읽는다.
+  final DevicePermissionState? permissions;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -19,13 +22,20 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   @override
   void initState() {
     super.initState();
+    final preview = widget.permissions;
+    if (preview != null) {
+      _state = preview;
+      return;
+    }
     WidgetsBinding.instance.addObserver(this);
     _reload();
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    if (widget.permissions == null) {
+      WidgetsBinding.instance.removeObserver(this);
+    }
     super.dispose();
   }
 
@@ -37,6 +47,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   }
 
   Future<void> _reload() async {
+    if (widget.permissions != null) {
+      return;
+    }
     final next = await DevicePermissions.load();
     if (mounted) {
       setState(() => _state = next);
@@ -112,8 +125,10 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                   description: '사진 인증에 씁니다.',
                   granted: _state.camera,
                   busy: _busy,
-                  actionLabel: _state.camera == true ? '허용됨' : '허용',
-                  onPressed: _requestCamera,
+                  actionLabel: '허용',
+                  onPressed: _state.camera == true
+                      ? () => _run(DevicePermissions.openAppSettings)
+                      : _requestCamera,
                 ),
                 _PermissionRow(
                   title: '정확한 알람',
@@ -160,34 +175,40 @@ class _PermissionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: BPalette.ink)),
-                const SizedBox(height: 2),
-                Text(description, style: const TextStyle(fontSize: 12, color: BPalette.muted)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (granted == true)
-            Text(grantedLabel, style: const TextStyle(color: BPalette.green, fontWeight: FontWeight.w600))
-          else
-            OutlinedButton(
-              onPressed: busy ? null : onPressed,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: BPalette.accent,
-                side: const BorderSide(color: BPalette.accent),
-                visualDensity: VisualDensity.compact,
+    return Material(
+      color: Colors.white,
+      child: InkWell(
+        onTap: busy ? null : onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: BPalette.ink)),
+                    const SizedBox(height: 2),
+                    Text(description, style: const TextStyle(fontSize: 12, color: BPalette.muted)),
+                  ],
+                ),
               ),
-              child: Text(actionLabel),
-            ),
-        ],
+              const SizedBox(width: 8),
+              if (granted == true)
+                Text(grantedLabel, style: const TextStyle(color: BPalette.green, fontWeight: FontWeight.w600))
+              else
+                OutlinedButton(
+                  onPressed: busy ? null : onPressed,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: BPalette.accent,
+                    side: const BorderSide(color: BPalette.accent),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: Text(actionLabel),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

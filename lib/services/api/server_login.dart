@@ -8,6 +8,8 @@ import 'api_base_url.dart';
 import 'session_token.dart';
 import 'sync_log.dart';
 
+const _connectTimeout = Duration(seconds: 8);
+
 class ServerLogin {
   ServerLogin._();
 
@@ -41,7 +43,7 @@ class ServerLogin {
     if (kDebugMode) {
       logSyncDebug('POST $uri');
     }
-    final client = HttpClient();
+    final client = HttpClient()..connectionTimeout = _connectTimeout;
     try {
       final request = await client.postUrl(uri);
       request.headers.set(

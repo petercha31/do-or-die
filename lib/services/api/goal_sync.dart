@@ -9,6 +9,8 @@ import 'api_base_url.dart';
 import 'sync_log.dart';
 import 'sync_settings.dart';
 
+const _connectTimeout = Duration(seconds: 8);
+
 class GoalSyncService {
   GoalSyncService._();
 
@@ -101,7 +103,7 @@ class GoalSyncService {
     if (kDebugMode) {
       logSyncDebug('POST $uri');
     }
-    final client = HttpClient();
+    final client = HttpClient()..connectionTimeout = _connectTimeout;
     try {
       final request = await client.postUrl(uri);
       request.headers.set(

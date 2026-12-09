@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../services/api/session_token.dart';
+import '../../services/kakao/kakao_login.dart';
+import 'entry_screen.dart';
 import 'home_screen.dart';
+import 'onboarding_screen.dart';
 
 /// 가운데 첫 글자가 줄어들며 왼쪽으로 이동하고, 나머지 글자가 이어서 나타난다.
 class SplashScreen extends StatefulWidget {
@@ -22,6 +26,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   );
 
   late final AnimationController _controller;
+  var _animationDone = false;
+  var _sessionReady = false;
+  var _signedIn = false;
+  var _left = false;
 
   @override
   void initState() {
@@ -31,19 +39,54 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       duration: const Duration(milliseconds: 1800),
     )..forward();
     _controller.addStatusListener((status) {
-      if (status != AnimationStatus.completed || !mounted) {
+      if (status != AnimationStatus.completed) {
         return;
       }
-      Navigator.of(context).pushReplacement(
-        PageRouteBuilder<void>(
-          transitionDuration: const Duration(milliseconds: 240),
-          pageBuilder: (context, animation, secondaryAnimation) => const HomeScreen(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return FadeTransition(opacity: animation, child: child);
-          },
-        ),
-      );
+      _animationDone = true;
+      _openNext();
     });
+    _loadSession();
+  }
+
+  Future<void> _loadSession() async {
+    try {
+      _signedIn = await _hasLogin().timeout(const Duration(milliseconds: 800));
+    } catch (_) {
+      _signedIn = false;
+    }
+    await OnboardingGate.load();
+    _sessionReady = true;
+    _openNext();
+  }
+
+  Future<bool> _hasLogin() async {
+    final kakao = await kakaoAccessToken();
+    if (kakao != null) {
+      return true;
+    }
+    final session = await readSessionToken();
+    return session != null && session.isNotEmpty;
+  }
+
+  void _openNext() {
+    if (!_animationDone || !_sessionReady || _left || !mounted) {
+      return;
+    }
+    _left = true;
+    final next = !OnboardingGate.seen
+        ? OnboardingScreen(signedIn: _signedIn)
+        : _signedIn
+        ? const HomeScreen()
+        : const EntryScreen();
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 240),
+        pageBuilder: (context, animation, secondaryAnimation) => next,
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          return FadeTransition(opacity: animation, child: child);
+        },
+      ),
+    );
   }
 
   @override

@@ -15,6 +15,15 @@ class DevicePermissionState {
   final bool? exactAlarm;
   final bool? batteryUnrestricted;
 
+  /// 설정 화면의 권한 중 꺼진 것이 있다. 아직 확인하지 못한 값만으로는 배너를 띄우지 않는다.
+  bool get reminderNoticeNeeded {
+    return usageAccess == false ||
+        overlay == false ||
+        camera == false ||
+        exactAlarm == false ||
+        batteryUnrestricted == false;
+  }
+
   static const unknown = DevicePermissionState();
 }
 
@@ -55,6 +64,10 @@ class DevicePermissions {
 
   static Future<void> openBatterySettings() {
     return _invoke('openBatterySettings');
+  }
+
+  static Future<void> openAppSettings() {
+    return _invoke('openAppSettings');
   }
 
   static Future<String> requestCamera() async {

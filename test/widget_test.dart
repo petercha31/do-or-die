@@ -1,14 +1,21 @@
 import 'package:do_or_die/main.dart';
+import 'package:do_or_die/ui/a/home_screen.dart' as ui_a;
+import 'package:do_or_die/ui/a/theme.dart';
 import 'package:do_or_die/ui/a/calendar_screen.dart';
 import 'package:do_or_die/ui/a/control_screen.dart';
 import 'package:do_or_die/ui/a/penalty_status_screen.dart';
 import 'package:do_or_die/ui/a/permission_settings_screen.dart';
 import 'package:do_or_die/ui/b/home_screen.dart' as ui_b;
+import 'package:do_or_die/ui/b/onboarding_screen.dart';
+import 'package:do_or_die/ui/b/settings_screen.dart';
 import 'package:do_or_die/ui/b/theme.dart';
 import 'package:do_or_die/ui/ui_version.dart';
+import 'package:do_or_die/services/notifications/goal_reminders.dart';
 import 'package:do_or_die/services/api/goal_sync.dart';
 import 'package:do_or_die/services/api/server_login.dart';
 import 'package:do_or_die/services/goals/goal_store.dart';
+import 'package:do_or_die/services/permissions/device_permissions.dart';
+import 'package:do_or_die/widgets/reminder_delay_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,9 +30,12 @@ void main() {
 
   setUp(() {
     UiVersion.remember = false;
-    UiVersion.current = AppUi.a;
+    UiVersion.current = AppUi.b;
+    OnboardingGate.remember = false;
+    OnboardingGate.seen = false;
     GoalSyncService.allowSync = false;
     ServerLogin.allowLogin = false;
+    GoalReminders.allowSystemPrompt = false;
     GoalStore.instance.dropConnection();
     PenaltyTestSelection.code = null;
     PenaltyTestSelection.appliedCode = null;
@@ -33,10 +43,29 @@ void main() {
 
   tearDown(() {
     UiVersion.remember = true;
-    UiVersion.current = AppUi.a;
+    UiVersion.current = AppUi.b;
+    OnboardingGate.remember = true;
+    OnboardingGate.seen = false;
     GoalSyncService.allowSync = true;
     ServerLogin.allowLogin = true;
+    GoalReminders.allowSystemPrompt = true;
   });
+
+  Future<void> pumpScreenA(WidgetTester tester) {
+    return tester.pumpWidget(
+      MaterialApp(
+        theme: themeA(),
+        locale: const Locale('ko'),
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [Locale('ko')],
+        home: const ui_a.HomeScreen(),
+      ),
+    );
+  }
 
   Future<void> settleDatabase(WidgetTester tester) async {
     await tester.runAsync(
@@ -46,15 +75,17 @@ void main() {
   }
 
   testWidgets('응답 화면 버튼을 누르면 입력한 문장으로 응답 화면이 열린다', (WidgetTester tester) async {
-    await tester.pumpWidget(const DoOrDieApp());
+    await pumpScreenA(tester);
 
     expect(find.text('To Do'), findsOneWidget);
     expect(find.text('목록'), findsOneWidget);
-    expect(tester.widget<TextField>(find.byType(TextField)).minLines, 1);
+    final input = find.byKey(const Key('goal-input'));
+    expect(tester.getSize(input).height, ui_a.HomeScreen.inputCollapsedHeight);
 
     await tester.tap(find.byType(TextField));
     await tester.pump();
-    expect(tester.widget<TextField>(find.byType(TextField)).minLines, 5);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.getSize(input).height, ui_a.HomeScreen.inputExpandedHeight);
 
     await tester.enterText(find.byType(TextField), '  8시에 샤워한다  ');
     await tester.tap(find.widgetWithText(FilledButton, '응답 화면'));
@@ -77,7 +108,7 @@ void main() {
         endAt: DateTime(now.year, now.month, now.day, 18),
       ),
     );
-    await tester.pumpWidget(const DoOrDieApp());
+    await pumpScreenA(tester);
 
     await tester.tap(find.byTooltip('캘린더'));
     await tester.pump();
@@ -110,7 +141,7 @@ void main() {
         endAt: DateTime(2026, 10, 26, 18),
       ),
     );
-    await tester.pumpWidget(const DoOrDieApp());
+    await pumpScreenA(tester);
     await settleDatabase(tester);
 
     expect(find.text('마트에서 장보기'), findsOneWidget);
@@ -172,7 +203,7 @@ void main() {
   });
 
   testWidgets('홈의 설정 아이콘을 누르면 권한 설정이 열린다', (WidgetTester tester) async {
-    await tester.pumpWidget(const DoOrDieApp());
+    await pumpScreenA(tester);
     await tester.tap(find.byTooltip('설정'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -183,7 +214,7 @@ void main() {
   });
 
   testWidgets('프로필 아이콘을 누르면 로그인 화면이 열린다', (WidgetTester tester) async {
-    await tester.pumpWidget(const DoOrDieApp());
+    await pumpScreenA(tester);
     await tester.tap(find.byTooltip('로그인'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -229,35 +260,62 @@ void main() {
     expect(find.text('열기'), findsOneWidget);
   });
 
-  testWidgets('디버그 스위치는 B 화면으로 바꾼다', (WidgetTester tester) async {
+  testWidgets('앱은 B 진입 화면으로 열리고 UI A 전환은 없다', (WidgetTester tester) async {
     await tester.pumpWidget(const DoOrDieApp());
-    await tester.pump();
-
-    expect(find.text('To Do'), findsOneWidget);
-    expect(find.text('UI A'), findsOneWidget);
-
-    await tester.tap(find.text('UI A'));
-    await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 2000));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('무엇을 다짐하시나요?'), findsNothing);
-    expect(find.text('당신의 다짐은?'), findsOneWidget);
-    expect(find.text('등록된 일정'), findsOneWidget);
-    expect(find.text('홈'), findsNothing);
-    expect(find.text('UI B'), findsOneWidget);
+    expect(find.text('다짐을 적고\n시간 안에 지키세요'), findsOneWidget);
+
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    expect(find.text('한 줄로 다짐'), findsOneWidget);
+
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    expect(find.text('알림을\n허용해 주세요'), findsOneWidget);
+    expect(find.text('곧 나타나는 화면에서 허용을 눌러주세요'), findsOneWidget);
+
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('카카오로 계속'), findsOneWidget);
+    expect(find.text('휴대폰 번호로 계속'), findsNothing);
+    expect(find.text('UI A'), findsNothing);
+    expect(find.text('UI B'), findsNothing);
     await settleDatabase(tester);
   });
 
-  testWidgets('B 홈 다짐 칸은 글자를 넣으면 안내가 사라진다', (WidgetTester tester) async {
+  testWidgets('B 홈 다짐 칸은 누르면 커지고 글자를 넣으면 안내가 사라진다', (WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(theme: themeB(), home: const ui_b.HomeScreen()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('등록된 일정이 없습니다'), findsOneWidget);
     expect(find.text('당신의 다짐은?'), findsOneWidget);
     expect(find.text('등록'), findsOneWidget);
+
+    final box = find.byKey(const Key('pledge-field'));
+    expect(tester.getSize(box).height, ui_b.HomeScreen.pledgeFieldCollapsedHeight);
+
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.getSize(box).height, ui_b.HomeScreen.pledgeFieldExpandedHeight);
+    final fieldRect = tester.getRect(box);
+    final buttonRect = tester.getRect(find.widgetWithText(TextButton, '등록'));
+    expect(buttonRect.top, greaterThanOrEqualTo(fieldRect.bottom - 1));
+    expect(buttonRect.right, closeTo(fieldRect.right, 1));
+
+    await tester.tap(find.text('등록된 일정'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final shrinking = tester.getSize(box).height;
+    expect(shrinking, greaterThan(ui_b.HomeScreen.pledgeFieldCollapsedHeight));
+    expect(shrinking, lessThan(ui_b.HomeScreen.pledgeFieldExpandedHeight));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.getSize(box).height, ui_b.HomeScreen.pledgeFieldCollapsedHeight);
 
     await tester.enterText(find.byType(TextField), '아침 6시에 일어난다');
     await tester.pump();
@@ -358,5 +416,82 @@ void main() {
     expect(find.text('인증 방법'), findsOneWidget);
     expect(find.text('아침 6시에 일어난다'), findsWidgets);
     await settleDatabase(tester);
+  });
+
+  testWidgets('알림이 늦어질 수 있으면 홈에 지연 안내를 보여주고 닫을 수 있다', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ReminderDelayNotice(
+            permissions: DevicePermissionState(
+              usageAccess: false,
+              overlay: true,
+              camera: true,
+              exactAlarm: true,
+              batteryUnrestricted: true,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.textContaining('알림이 지연될 수 있습니다'), findsOneWidget);
+    expect(find.textContaining('알림 설정을 확인하세요'), findsOneWidget);
+
+    await tester.tap(find.textContaining('알림 설정을 확인하세요'));
+    await tester.pumpAndSettle();
+    expect(find.text('사용 정보'), findsOneWidget);
+    expect(find.text('설정'), findsOneWidget);
+
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('닫기'));
+    await tester.pump();
+    expect(find.textContaining('알림이 지연될 수 있습니다'), findsNothing);
+  });
+
+  testWidgets('B 설정에서 허용된 권한 줄을 누르면 동작이 연결되어 있다', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: SettingsScreen(
+          permissions: DevicePermissionState(
+            usageAccess: true,
+            overlay: true,
+            camera: true,
+            exactAlarm: true,
+            batteryUnrestricted: true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('허용됨'), findsNWidgets(4));
+    expect(find.text('제한 없음'), findsOneWidget);
+    for (final title in ['사용 정보', '다른 앱 위에 표시', '카메라', '정확한 알람', '배터리']) {
+      final row = find.ancestor(of: find.text(title), matching: find.byType(InkWell));
+      expect(row, findsOneWidget);
+      expect(tester.widget<InkWell>(row).onTap, isNotNull);
+    }
+  });
+
+  testWidgets('권한이 모두 허용되면 알림 지연 안내를 숨긴다', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ReminderDelayNotice(
+            permissions: DevicePermissionState(
+              usageAccess: true,
+              overlay: true,
+              camera: true,
+              exactAlarm: true,
+              batteryUnrestricted: true,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.textContaining('알림이 지연될 수 있습니다'), findsNothing);
   });
 }

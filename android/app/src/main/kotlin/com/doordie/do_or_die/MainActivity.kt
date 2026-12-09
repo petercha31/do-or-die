@@ -44,6 +44,10 @@ class MainActivity : FlutterActivity() {
                 }
                 "openExactAlarmSettings" -> openExactAlarmSettings(result)
                 "openBatterySettings" -> openBatterySettings(result)
+                "openAppSettings" -> {
+                    startActivity(appSettingsIntent())
+                    result.success(null)
+                }
                 "requestCamera" -> requestCamera(result)
                 else -> result.notImplemented()
             }
@@ -141,6 +145,13 @@ class MainActivity : FlutterActivity() {
             grantResults[0] == PackageManager.PERMISSION_GRANTED
         cameraResult?.success(if (granted) "granted" else "denied")
         cameraResult = null
+    }
+
+    private fun appSettingsIntent(): Intent {
+        return Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:$packageName"),
+        )
     }
 
     private fun overlaySettingsIntent(): Intent {

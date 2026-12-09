@@ -1,15 +1,14 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
-import 'services/api/goal_sync.dart';
 import 'services/api/server_login.dart';
 import 'services/api/session_token.dart';
 import 'services/api/sync_log.dart';
 import 'services/kakao/kakao_login.dart';
 import 'ui/ui_catalog.dart';
-import 'ui/ui_switch.dart';
 import 'ui/ui_version.dart';
 
 Future<void> main() async {
@@ -18,18 +17,22 @@ Future<void> main() async {
   try {
     if (await kakaoAccessToken() == null) {
       await clearSessionToken();
-    } else if (await ServerLogin.signIn()) {
-      try {
-        await GoalSyncService.syncIfSignedIn();
-      } catch (error, stackTrace) {
-        logSyncError('main syncIfSignedIn', error, stackTrace);
-      }
+    } else {
+      unawaited(_refreshServerSession());
     }
   } catch (error, stackTrace) {
     logSyncError('main server login', error, stackTrace);
   }
   await UiVersion.load();
   runApp(const DoOrDieApp());
+}
+
+Future<void> _refreshServerSession() async {
+  try {
+    await ServerLogin.signIn();
+  } catch (error, stackTrace) {
+    logSyncError('main server login', error, stackTrace);
+  }
 }
 
 class DoOrDieApp extends StatefulWidget {
@@ -42,7 +45,7 @@ class DoOrDieApp extends StatefulWidget {
 class _DoOrDieAppState extends State<DoOrDieApp> with WidgetsBindingObserver {
   static const _channel = MethodChannel('do_or_die/app_block');
 
-  var _navigatorKey = GlobalKey<NavigatorState>();
+  final _navigatorKey = GlobalKey<NavigatorState>();
   var _handledLaunchRoute = false;
   var _controlOpen = false;
 
@@ -117,7 +120,7 @@ class _DoOrDieAppState extends State<DoOrDieApp> with WidgetsBindingObserver {
         .push<void>(
           MaterialPageRoute<void>(
             settings: const RouteSettings(name: controlRouteName),
-            builder: (context) => controlFor(UiVersion.current),
+            builder: (context) => controlFor(),
           ),
         )
         .whenComplete(() {
@@ -125,18 +128,9 @@ class _DoOrDieAppState extends State<DoOrDieApp> with WidgetsBindingObserver {
         });
   }
 
-  void _toggleUi() {
-    setState(() {
-      _controlOpen = false;
-      _navigatorKey = GlobalKey<NavigatorState>();
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    final ui = UiVersion.current;
     return MaterialApp(
-      key: ValueKey(ui),
       title: 'TO DO OR DIE',
       locale: const Locale('ko'),
       localizationsDelegates: const [
@@ -145,25 +139,9 @@ class _DoOrDieAppState extends State<DoOrDieApp> with WidgetsBindingObserver {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [Locale('ko')],
-      theme: themeFor(ui),
+      theme: themeFor(),
       navigatorKey: _navigatorKey,
-      builder: (context, child) {
-        if (!kDebugMode || child == null) {
-          return child ?? const SizedBox.shrink();
-        }
-        final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
-        return Stack(
-          children: [
-            child,
-            Positioned(
-              left: 16,
-              bottom: 16 + bottomInset,
-              child: UiVersionSwitch(onChanged: _toggleUi),
-            ),
-          ],
-        );
-      },
-      home: homeFor(ui),
+      home: homeFor(),
     );
   }
 }

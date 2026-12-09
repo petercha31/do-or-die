@@ -34,6 +34,22 @@ class GoalReminders {
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<void>? _initializing;
 
+  /// 테스트는 시스템 허용 창을 띄우지 않는다.
+  static var allowSystemPrompt = true;
+
+  Future<void> requestPermission() async {
+    if (!allowSystemPrompt) {
+      return;
+    }
+    await _ready();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    await android?.requestNotificationsPermission();
+    await _plugin
+        .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
+        ?.requestPermissions(alert: true, badge: true, sound: true);
+  }
+
   Future<void> scheduleStart({
     required int id,
     required String text,
