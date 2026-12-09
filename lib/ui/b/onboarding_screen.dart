@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../services/notifications/goal_reminders.dart';
 import 'entry_screen.dart';
+import 'first_quest_screen.dart';
 import 'home_screen.dart';
 import 'widgets/b_button.dart';
 import 'widgets/b_palette.dart';
@@ -65,10 +66,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (!mounted) {
       return;
     }
-    final next = widget.signedIn ? const HomeScreen() : const EntryScreen();
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (context) => next),
-    );
+    final next = FirstQuest.photoPending
+        ? FirstQuestScreen(signedIn: widget.signedIn)
+        : widget.signedIn
+        ? const HomeScreen()
+        : const EntryScreen();
+    Navigator.of(
+      context,
+    ).pushReplacement(MaterialPageRoute<void>(builder: (context) => next));
   }
 
   Future<void> _allow() async {
@@ -156,7 +161,11 @@ class _BenefitPage extends StatelessWidget {
       children: [
         const Text(
           'do or die',
-          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: BPalette.accent),
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w800,
+            color: BPalette.accent,
+          ),
         ),
         const SizedBox(height: 24),
         const Expanded(
@@ -245,18 +254,28 @@ class _PermissionPage extends StatelessWidget {
           child: const Text(
             '곧 나타나는 화면에서 허용을 눌러주세요',
             textAlign: TextAlign.center,
-            style: TextStyle(fontWeight: FontWeight.w700, color: BPalette.accent),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: BPalette.accent,
+            ),
           ),
         ),
         const SizedBox(height: 12),
-        BButton(label: asking ? '확인 중' : '확인', onPressed: asking ? null : onAllow),
+        BButton(
+          label: asking ? '확인 중' : '확인',
+          onPressed: asking ? null : onAllow,
+        ),
       ],
     );
   }
 }
 
 class _ValueCard extends StatelessWidget {
-  const _ValueCard({required this.icon, required this.title, required this.body});
+  const _ValueCard({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
 
   final IconData icon;
   final String title;
@@ -281,10 +300,21 @@ class _ValueCard extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: BPalette.ink),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: BPalette.ink,
+                    ),
                   ),
                   const SizedBox(height: 4),
-                  Text(body, style: const TextStyle(fontSize: 14, height: 1.4, color: BPalette.muted)),
+                  Text(
+                    body,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      height: 1.4,
+                      color: BPalette.muted,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -296,7 +326,11 @@ class _ValueCard extends StatelessWidget {
 }
 
 class _OutlineCard extends StatelessWidget {
-  const _OutlineCard({required this.icon, required this.title, required this.body});
+  const _OutlineCard({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
 
   final IconData icon;
   final String title;
@@ -332,10 +366,21 @@ class _OutlineCard extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: BPalette.ink),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: BPalette.ink,
+                    ),
                   ),
                   const SizedBox(height: 4),
-                  Text(body, style: const TextStyle(fontSize: 14, height: 1.4, color: BPalette.muted)),
+                  Text(
+                    body,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      height: 1.4,
+                      color: BPalette.muted,
+                    ),
+                  ),
                 ],
               ),
             ),

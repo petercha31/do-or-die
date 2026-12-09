@@ -5,6 +5,7 @@ import '../../services/api/sync_log.dart';
 import '../../services/goals/goal_store.dart';
 import '../../services/notifications/goal_reminders.dart';
 import 'account_screen.dart';
+import 'first_quest_screen.dart';
 import 'calendar_screen.dart';
 import 'detail_screen.dart';
 import 'goal_status.dart';
@@ -48,7 +49,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _goals.addAll(schedules);
       return;
     }
-    _queue(_loadGoals);
+    _queue(_open);
   }
 
   @override
@@ -77,9 +78,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _queue(Future<void> Function() action) {
-    _goalActions = _goalActions.then((_) => action()).catchError((Object error, StackTrace stack) {
+    _goalActions = _goalActions.then((_) => action()).catchError((
+      Object error,
+      StackTrace stack,
+    ) {
       logSyncError('b home queued goal action', error, stack);
     });
+  }
+
+  Future<void> _open() async {
+    await FirstQuest.load();
+    if (mounted) {
+      setState(() {});
+    }
+    await _loadGoals();
   }
 
   Future<void> _loadGoals() async {
@@ -139,7 +151,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return;
     }
     final registered = await Navigator.of(context).push<RegisteredGoal>(
-      MaterialPageRoute<RegisteredGoal>(builder: (context) => VerifyScreen(sentence: sentence)),
+      MaterialPageRoute<RegisteredGoal>(
+        builder: (context) => VerifyScreen(sentence: sentence),
+      ),
     );
     if (!mounted || registered == null) {
       return;
@@ -172,6 +186,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       } catch (_) {
         _showMessage('시작 알림을 예약하지 못했습니다');
       }
+      if (!FirstQuest.pledgePending || !mounted) {
+        return;
+      }
+      await FirstQuest.markDone();
+      if (!mounted) {
+        return;
+      }
+      setState(() {});
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (context) => PledgeQuestReward(sentence: registered.text),
+        ),
+      );
     } catch (_) {
       _showMessage('목표를 저장하지 못했습니다');
     }
@@ -211,7 +238,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         hintText: '당신의 다짐은?',
         hintStyle: const TextStyle(color: BPalette.muted),
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 14,
+        ),
         filled: true,
         fillColor: BPalette.background,
         border: OutlineInputBorder(
@@ -234,7 +264,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -250,28 +282,42 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               children: [
                 const Text(
                   'do or die',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: BPalette.ink),
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                    color: BPalette.ink,
+                  ),
                 ),
                 const Spacer(),
                 IconButton(
                   tooltip: '캘린더',
                   onPressed: _openCalendar,
-                  icon: const Icon(Icons.calendar_today_outlined, color: BPalette.ink),
+                  icon: const Icon(
+                    Icons.calendar_today_outlined,
+                    color: BPalette.ink,
+                  ),
                 ),
                 IconButton(
                   tooltip: '설정',
                   onPressed: () {
                     Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (context) => const SettingsScreen()),
+                      MaterialPageRoute<void>(
+                        builder: (context) => const SettingsScreen(),
+                      ),
                     );
                   },
-                  icon: const Icon(Icons.settings_outlined, color: BPalette.ink),
+                  icon: const Icon(
+                    Icons.settings_outlined,
+                    color: BPalette.ink,
+                  ),
                 ),
                 IconButton(
                   tooltip: '로그인',
                   onPressed: () async {
                     await Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(builder: (context) => const AccountScreen()),
+                      MaterialPageRoute<void>(
+                        builder: (context) => const AccountScreen(),
+                      ),
                     );
                     if (mounted && widget.schedules == null) {
                       _queue(_loadGoals);
@@ -283,16 +329,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 8),
             const ReminderDelayNotice(bottom: 12),
+            if (FirstQuest.pledgePending) ...[
+              const PledgeQuestCard(),
+              const SizedBox(height: 12),
+            ],
             BCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('오늘의 다짐', style: TextStyle(fontWeight: FontWeight.w700, color: BPalette.ink)),
+                  const Text(
+                    '오늘의 다짐',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: BPalette.ink,
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   _PledgeEntry(
                     expanded: _pledgeFocus.hasFocus,
                     field: _pledgeField(),
-                    button: BButton(label: '등록', expand: false, onPressed: _register),
+                    button: BButton(
+                      label: '등록',
+                      expand: false,
+                      onPressed: _register,
+                    ),
                   ),
                 ],
               ),
@@ -302,11 +362,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               padding: const EdgeInsets.symmetric(vertical: 14),
               child: Row(
                 children: [
-                  _Count(label: '진행 중', value: countStatus(_goals, GoalStatus.during, now)),
+                  _Count(
+                    label: '진행 중',
+                    value: countStatus(_goals, GoalStatus.during, now),
+                  ),
                   const _CountDivider(),
-                  _Count(label: '인증 완료', value: countStatus(_goals, GoalStatus.passed, now)),
+                  _Count(
+                    label: '인증 완료',
+                    value: countStatus(_goals, GoalStatus.passed, now),
+                  ),
                   const _CountDivider(),
-                  _Count(label: '실패', value: countStatus(_goals, GoalStatus.failed, now)),
+                  _Count(
+                    label: '실패',
+                    value: countStatus(_goals, GoalStatus.failed, now),
+                  ),
                 ],
               ),
             ),
@@ -315,7 +384,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               children: [
                 const Text(
                   '등록된 일정',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BPalette.ink),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: BPalette.ink,
+                  ),
                 ),
                 const Spacer(),
                 TextButton(
@@ -337,12 +410,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               child: _goals.isEmpty
                   ? const Padding(
                       padding: EdgeInsets.all(16),
-                      child: Text('등록된 일정이 없습니다', style: TextStyle(color: BPalette.muted)),
+                      child: Text(
+                        '등록된 일정이 없습니다',
+                        style: TextStyle(color: BPalette.muted),
+                      ),
                     )
                   : BDivided(
                       children: [
                         for (final goal in _goals)
-                          ScheduleRow(goal: goal, now: now, onTap: () => _openGoal(goal)),
+                          ScheduleRow(
+                            goal: goal,
+                            now: now,
+                            onTap: () => _openGoal(goal),
+                          ),
                       ],
                     ),
             ),
@@ -354,7 +434,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 }
 
 class _PledgeEntry extends StatelessWidget {
-  const _PledgeEntry({required this.expanded, required this.field, required this.button});
+  const _PledgeEntry({
+    required this.expanded,
+    required this.field,
+    required this.button,
+  });
 
   final bool expanded;
   final Widget field;
@@ -422,11 +506,18 @@ class _Count extends StatelessWidget {
     return Expanded(
       child: Column(
         children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: BPalette.muted)),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 12, color: BPalette.muted),
+          ),
           const SizedBox(height: 4),
           Text(
             '$value',
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: BPalette.ink),
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              color: BPalette.ink,
+            ),
           ),
         ],
       ),

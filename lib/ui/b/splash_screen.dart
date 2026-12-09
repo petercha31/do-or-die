@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/api/session_token.dart';
 import '../../services/kakao/kakao_login.dart';
 import 'entry_screen.dart';
+import 'first_quest_screen.dart';
 import 'home_screen.dart';
 import 'onboarding_screen.dart';
 
@@ -14,7 +15,8 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   static const _lead = 'd';
   static const _rest = 'o or die';
   static const _style = TextStyle(
@@ -55,6 +57,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       _signedIn = false;
     }
     await OnboardingGate.load();
+    await FirstQuest.load();
     _sessionReady = true;
     _openNext();
   }
@@ -73,11 +76,16 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       return;
     }
     _left = true;
-    final next = !OnboardingGate.seen
-        ? OnboardingScreen(signedIn: _signedIn)
-        : _signedIn
-        ? const HomeScreen()
-        : const EntryScreen();
+    final Widget next;
+    if (!OnboardingGate.seen) {
+      next = OnboardingScreen(signedIn: _signedIn);
+    } else if (FirstQuest.photoPending) {
+      next = FirstQuestScreen(signedIn: _signedIn);
+    } else if (_signedIn) {
+      next = const HomeScreen();
+    } else {
+      next = const EntryScreen();
+    }
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 240),

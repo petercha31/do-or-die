@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:do_or_die/main.dart';
 import 'package:do_or_die/ui/a/home_screen.dart' as ui_a;
 import 'package:do_or_die/ui/a/theme.dart';
@@ -5,6 +7,9 @@ import 'package:do_or_die/ui/a/calendar_screen.dart';
 import 'package:do_or_die/ui/a/control_screen.dart';
 import 'package:do_or_die/ui/a/penalty_status_screen.dart';
 import 'package:do_or_die/ui/a/permission_settings_screen.dart';
+import 'package:do_or_die/services/gemini/object_sighting.dart';
+import 'package:do_or_die/ui/b/entry_screen.dart';
+import 'package:do_or_die/ui/b/first_quest_screen.dart';
 import 'package:do_or_die/ui/b/home_screen.dart' as ui_b;
 import 'package:do_or_die/ui/b/onboarding_screen.dart';
 import 'package:do_or_die/ui/b/settings_screen.dart';
@@ -33,6 +38,8 @@ void main() {
     UiVersion.current = AppUi.b;
     OnboardingGate.remember = false;
     OnboardingGate.seen = false;
+    FirstQuest.remember = false;
+    FirstQuest.step = FirstQuestStep.photo;
     GoalSyncService.allowSync = false;
     ServerLogin.allowLogin = false;
     GoalReminders.allowSystemPrompt = false;
@@ -46,6 +53,8 @@ void main() {
     UiVersion.current = AppUi.b;
     OnboardingGate.remember = true;
     OnboardingGate.seen = false;
+    FirstQuest.remember = true;
+    FirstQuest.step = FirstQuestStep.photo;
     GoalSyncService.allowSync = true;
     ServerLogin.allowLogin = true;
     GoalReminders.allowSystemPrompt = true;
@@ -165,9 +174,7 @@ void main() {
         endAt: now.add(const Duration(hours: 1)),
       ),
     );
-    await tester.pumpWidget(
-      const MaterialApp(home: PenaltyStatusScreen()),
-    );
+    await tester.pumpWidget(const MaterialApp(home: PenaltyStatusScreen()));
     await settleDatabase(tester);
 
     expect(find.text('패널티 현황'), findsOneWidget);
@@ -190,7 +197,9 @@ void main() {
   });
 
   testWidgets('설정 화면에 권한 항목이 있다', (WidgetTester tester) async {
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: PermissionSettingsPage())));
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: PermissionSettingsPage())),
+    );
     await tester.pump();
 
     expect(find.text('사용 정보 접근'), findsOneWidget);
@@ -281,15 +290,83 @@ void main() {
     await tester.tap(find.text('확인'));
     await tester.pumpAndSettle();
 
-    expect(find.text('카카오로 계속'), findsOneWidget);
-    expect(find.text('휴대폰 번호로 계속'), findsNothing);
+    expect(find.text('바로 앞에 있는\n물건을 찍어 주세요'), findsOneWidget);
     expect(find.text('UI A'), findsNothing);
     expect(find.text('UI B'), findsNothing);
+
+    await tester.pumpWidget(
+      MaterialApp(theme: themeB(), home: const EntryScreen()),
+    );
+    expect(find.text('카카오로 계속'), findsOneWidget);
+    expect(find.text('휴대폰 번호로 계속'), findsNothing);
     await settleDatabase(tester);
   });
 
-  testWidgets('B 홈 다짐 칸은 누르면 커지고 글자를 넣으면 안내가 사라진다', (WidgetTester tester) async {
-    await tester.pumpWidget(MaterialApp(theme: themeB(), home: const ui_b.HomeScreen()));
+  testWidgets('첫 퀘스트는 찍은 물건을 설명하고 칭찬한 뒤 로그인을 연다', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FirstQuestScreen(
+          signedIn: false,
+          takePhoto: () async => QuestPhoto(
+            bytes: Uint8List.fromList([1]),
+            mimeType: 'image/jpeg',
+          ),
+          describePhoto: (photo) async => const ObjectSighting(
+            name: '머그컵',
+            explain: '손잡이가 있는 잔입니다.',
+            praise: '바로 앞에서 또렷하게 찍었어요.',
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('사진 찍기'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('머그컵'), findsOneWidget);
+    expect(find.text('손잡이가 있는 잔입니다.'), findsOneWidget);
+    expect(find.text('바로 앞에서 또렷하게 찍었어요.'), findsOneWidget);
+
+    await tester.tap(find.text('로그인하고 다짐하기'));
+    await tester.pumpAndSettle();
+
+    expect(FirstQuest.step, FirstQuestStep.pledge);
+    expect(find.text('카카오로 계속'), findsOneWidget);
+  });
+
+  testWidgets('다짐 퀘스트는 홈에서 무엇이든 등록하라고 알려 준다', (WidgetTester tester) async {
+    FirstQuest.step = FirstQuestStep.pledge;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: themeB(),
+        home: const ui_b.HomeScreen(schedules: []),
+      ),
+    );
+
+    expect(find.text('다짐을 한 줄 등록하세요'), findsOneWidget);
+    expect(find.text('무엇이든 가능합니다. 등록하면 보상을 드립니다.'), findsOneWidget);
+    expect(find.text('당신의 다짐은?'), findsOneWidget);
+  });
+
+  testWidgets('다짐 등록 보상은 적은 문장을 보여 준다', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: PledgeQuestReward(sentence: '물 한 잔 마시기')),
+    );
+
+    expect(find.text('다짐을 등록했어요'), findsOneWidget);
+    expect(find.text('물 한 잔 마시기'), findsOneWidget);
+    expect(
+      find.text('한 줄을 적은 것만으로 시작입니다. 이제 그 시간 안에 지키면 됩니다.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('B 홈 다짐 칸은 누르면 커지고 글자를 넣으면 안내가 사라진다', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(theme: themeB(), home: const ui_b.HomeScreen()),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('등록된 일정이 없습니다'), findsOneWidget);
@@ -297,12 +374,18 @@ void main() {
     expect(find.text('등록'), findsOneWidget);
 
     final box = find.byKey(const Key('pledge-field'));
-    expect(tester.getSize(box).height, ui_b.HomeScreen.pledgeFieldCollapsedHeight);
+    expect(
+      tester.getSize(box).height,
+      ui_b.HomeScreen.pledgeFieldCollapsedHeight,
+    );
 
     await tester.tap(find.byType(TextField));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    expect(tester.getSize(box).height, ui_b.HomeScreen.pledgeFieldExpandedHeight);
+    expect(
+      tester.getSize(box).height,
+      ui_b.HomeScreen.pledgeFieldExpandedHeight,
+    );
     final fieldRect = tester.getRect(box);
     final buttonRect = tester.getRect(find.widgetWithText(TextButton, '등록'));
     expect(buttonRect.top, greaterThanOrEqualTo(fieldRect.bottom - 1));
@@ -315,12 +398,18 @@ void main() {
     expect(shrinking, greaterThan(ui_b.HomeScreen.pledgeFieldCollapsedHeight));
     expect(shrinking, lessThan(ui_b.HomeScreen.pledgeFieldExpandedHeight));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(tester.getSize(box).height, ui_b.HomeScreen.pledgeFieldCollapsedHeight);
+    expect(
+      tester.getSize(box).height,
+      ui_b.HomeScreen.pledgeFieldCollapsedHeight,
+    );
 
     await tester.enterText(find.byType(TextField), '아침 6시에 일어난다');
     await tester.pump();
     final hintOpacity = tester.widget<AnimatedOpacity>(
-      find.ancestor(of: find.text('당신의 다짐은?'), matching: find.byType(AnimatedOpacity)),
+      find.ancestor(
+        of: find.text('당신의 다짐은?'),
+        matching: find.byType(AnimatedOpacity),
+      ),
     );
     expect(hintOpacity.opacity, 0);
     expect(find.text('아침 6시에 일어난다'), findsOneWidget);
@@ -384,7 +473,9 @@ void main() {
   });
 
   testWidgets('B 홈은 로그인, 캘린더, 설정, 등록을 연다', (WidgetTester tester) async {
-    await tester.pumpWidget(MaterialApp(theme: themeB(), home: const ui_b.HomeScreen()));
+    await tester.pumpWidget(
+      MaterialApp(theme: themeB(), home: const ui_b.HomeScreen()),
+    );
     await tester.pump();
 
     await tester.tap(find.byIcon(Icons.person_outline));
@@ -418,7 +509,9 @@ void main() {
     await settleDatabase(tester);
   });
 
-  testWidgets('알림이 늦어질 수 있으면 홈에 지연 안내를 보여주고 닫을 수 있다', (WidgetTester tester) async {
+  testWidgets('알림이 늦어질 수 있으면 홈에 지연 안내를 보여주고 닫을 수 있다', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -469,7 +562,10 @@ void main() {
     expect(find.text('허용됨'), findsNWidgets(4));
     expect(find.text('제한 없음'), findsOneWidget);
     for (final title in ['사용 정보', '다른 앱 위에 표시', '카메라', '정확한 알람', '배터리']) {
-      final row = find.ancestor(of: find.text(title), matching: find.byType(InkWell));
+      final row = find.ancestor(
+        of: find.text(title),
+        matching: find.byType(InkWell),
+      );
       expect(row, findsOneWidget);
       expect(tester.widget<InkWell>(row).onTap, isNotNull);
     }

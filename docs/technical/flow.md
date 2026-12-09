@@ -22,13 +22,20 @@ flowchart TD
   intro --> benefits[진행 카드 네 개]
   benefits --> allow[알림 허용 안내]
   allow --> system[시스템 알림 허용 창]
-  system --> signed{로그인 상태}
-  seen -->|예| signed
+  system --> photo{첫 사진 퀘스트}
+  seen -->|예| photo
+  photo -->|아직| object[앞의 물건 촬영]
+  object --> reward[물건 설명과 칭찬]
+  reward --> signed{로그인 상태}
+  photo -->|끝| signed
   signed -->|예| home[홈]
   signed -->|아니오| entry[로그인 진입]
+  home --> pledge{다짐 퀘스트}
+  pledge -->|아직| registerQuest[한 줄 다짐 등록]
+  registerQuest --> pledgeReward[등록 보상]
 ```
 
-온보딩을 끝까지 보면 다음 실행부터는 건너뛴다. 로그인 상태여도 처음 한 번은 온보딩을 연다. 알림 창에서 거절해도 다음 화면으로 간다.
+온보딩을 끝까지 보면 다음 실행부터는 건너뛴다. 로그인 상태여도 처음 한 번은 온보딩을 연다. 알림 창에서 거절해도 다음 화면으로 간다. 온보딩 다음, 또는 온보딩을 이미 본 뒤 사진 퀘스트가 남아 있으면 바로 앞의 물건을 찍게 한다. 그 보상은 물건 설명과 칭찬이다. 그 다음 홈에서 다짐을 한 줄 등록하면 등록 보상을 준다. 두 퀘스트를 끝내면 다시 묻지 않는다.
 
 ## 로그인
 
@@ -109,4 +116,4 @@ sequenceDiagram
 
 목표 목록을 가져올 때 앱이 보내는 값은 세션 토큰이 아니라 카카오 액세스 토큰이다.
 
-Gemini는 사용자 토큰을 받지 않는다. 앱에 들어 있는 `GEMINI_API_KEY`로 `gemini-3.5-flash-lite`를 호출한다. 첫 호출은 등록 직후의 문장이고, 둘째 호출은 상세 화면에서 찍은 사진이다.
+Gemini는 사용자 토큰을 받지 않는다. 앱에 들어 있는 `GEMINI_API_KEY`로 `gemini-3.5-flash-lite`를 호출한다. 첫 사진 퀘스트는 물건 사진이고, 등록 직후에는 다짐 문장, 상세 화면에서는 인증 사진을 보낸다.
