@@ -14,6 +14,8 @@ import 'package:do_or_die/ui/b/home_screen.dart' as ui_b;
 import 'package:do_or_die/ui/b/onboarding_screen.dart';
 import 'package:do_or_die/ui/b/settings_screen.dart';
 import 'package:do_or_die/ui/b/theme.dart';
+import 'package:do_or_die/ui/c/home_screen.dart' as ui_c;
+import 'package:do_or_die/ui/c/theme.dart';
 import 'package:do_or_die/services/notifications/goal_reminders.dart';
 import 'package:do_or_die/services/api/account_score.dart';
 import 'package:do_or_die/services/api/goal_sync.dart';
@@ -299,6 +301,27 @@ void main() {
     );
     expect(find.text('카카오로 계속'), findsOneWidget);
     expect(find.text('휴대폰 번호로 계속'), findsNothing);
+    await settleDatabase(tester);
+  });
+
+  testWidgets('C 홈은 Daybook형 탭과 빈 다짐 카드를 보여 준다', (WidgetTester tester) async {
+    await tester.pumpWidget(MaterialApp(theme: themeC(), home: const ui_c.HomeScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('do or die'), findsOneWidget);
+    expect(find.text('다짐'), findsOneWidget);
+    expect(find.text('달력'), findsOneWidget);
+    expect(find.text('안내'), findsOneWidget);
+    expect(find.text('더보기'), findsOneWidget);
+    expect(find.text('다짐은 적는 순간부터\n시간 안에 남습니다.'), findsOneWidget);
+
+    await tester.tap(find.text('달력'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('일의 다짐이 없습니다'), findsOneWidget);
+
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    expect(find.text('여기에 다짐을 적으세요'), findsOneWidget);
     await settleDatabase(tester);
   });
 

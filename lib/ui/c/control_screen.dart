@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../ui_version.dart';
 import 'home_screen.dart';
+import 'palette.dart';
 
 /// 통제에 걸렸을 때 여는 화면.
 class ControlScreen extends StatelessWidget {
@@ -23,6 +24,7 @@ class ControlScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: CPalette.page,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -31,10 +33,18 @@ class ControlScreen extends StatelessWidget {
             children: [
               const Expanded(
                 child: Center(
-                  child: Text('통제중입니다'),
+                  child: Text(
+                    '통제중입니다',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                  ),
                 ),
               ),
               FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: CPalette.fab,
+                  minimumSize: const Size.fromHeight(52),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                ),
                 onPressed: () => _openHome(context),
                 child: const Text('홈 화면'),
               ),
