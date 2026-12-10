@@ -26,7 +26,6 @@ Future<void> main() async {
   } catch (error, stackTrace) {
     logSyncError('main server login', error, stackTrace);
   }
-  await UiVersion.load();
   runApp(const DoOrDieApp());
 }
 
@@ -64,11 +63,6 @@ class _DoOrDieAppState extends State<DoOrDieApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _openLaunchRoute();
       _consumePendingControl();
-    });
-    UiVersion.load().then((_) {
-      if (mounted) {
-        setState(() {});
-      }
     });
   }
 

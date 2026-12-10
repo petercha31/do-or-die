@@ -14,7 +14,6 @@ import 'package:do_or_die/ui/b/home_screen.dart' as ui_b;
 import 'package:do_or_die/ui/b/onboarding_screen.dart';
 import 'package:do_or_die/ui/b/settings_screen.dart';
 import 'package:do_or_die/ui/b/theme.dart';
-import 'package:do_or_die/ui/ui_version.dart';
 import 'package:do_or_die/services/notifications/goal_reminders.dart';
 import 'package:do_or_die/services/api/account_score.dart';
 import 'package:do_or_die/services/api/goal_sync.dart';
@@ -35,8 +34,6 @@ void main() {
   });
 
   setUp(() {
-    UiVersion.remember = false;
-    UiVersion.current = AppUi.b;
     OnboardingGate.remember = false;
     OnboardingGate.seen = false;
     FirstQuest.remember = false;
@@ -52,8 +49,6 @@ void main() {
   });
 
   tearDown(() {
-    UiVersion.remember = true;
-    UiVersion.current = AppUi.b;
     OnboardingGate.remember = true;
     OnboardingGate.seen = false;
     FirstQuest.remember = true;
