@@ -1,4 +1,4 @@
-enum AppUi { a, b, c }
+enum AppUi { a, b, c, d }
 
 const controlRouteName = '/control';
 
@@ -6,5 +6,5 @@ const controlRouteName = '/control';
 class UiVersion {
   UiVersion._();
 
-  static const current = AppUi.b;
+  static const current = AppUi.d;
 }

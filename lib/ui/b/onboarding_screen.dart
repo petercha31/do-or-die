@@ -1,8 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:sqflite/sqflite.dart';
 
+import '../../services/first_run/first_run.dart';
 import '../../services/notifications/goal_reminders.dart';
 import 'entry_screen.dart';
 import 'first_quest_screen.dart';
@@ -10,43 +8,7 @@ import 'home_screen.dart';
 import 'widgets/b_button.dart';
 import 'widgets/b_palette.dart';
 
-/// 첫 실행에서 온보딩을 봤는지. 테스트는 저장소를 읽거나 쓰지 않는다.
-class OnboardingGate {
-  OnboardingGate._();
-
-  static var remember = true;
-  static var seen = false;
-
-  static Future<void> load() async {
-    if (!remember) {
-      return;
-    }
-    try {
-      final file = await _file();
-      seen = await file.exists();
-    } catch (_) {
-      seen = false;
-    }
-  }
-
-  static Future<void> markSeen() async {
-    seen = true;
-    if (!remember) {
-      return;
-    }
-    try {
-      final file = await _file();
-      await file.writeAsString('1');
-    } catch (_) {
-      return;
-    }
-  }
-
-  static Future<File> _file() async {
-    final directory = await getDatabasesPath();
-    return File('$directory/onboarding_seen.txt');
-  }
-}
+export '../../services/first_run/first_run.dart' show OnboardingGate;
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.signedIn});

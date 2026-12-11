@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../services/api/goal_sync.dart';
+import '../../services/api/sync_log.dart';
 import '../../services/goals/goal_store.dart';
 import 'calendar_page.dart';
 import 'compose_screen.dart';
@@ -22,6 +24,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _search = TextEditingController();
   var _tab = _Tab.book;
   var _searching = false;
+  var _syncing = false;
   var _goals = <StoredGoal>[];
   late DateTime _day = _dateOnly(DateTime.now());
 
@@ -55,6 +58,35 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       setState(() => _goals = []);
     }
+  }
+
+  Future<void> _sync() async {
+    if (_syncing) {
+      return;
+    }
+    setState(() => _syncing = true);
+    try {
+      await GoalSyncService.refreshAccountGoals();
+      if (!mounted) {
+        return;
+      }
+      await _load();
+      _message('목록을 가져왔습니다');
+    } catch (error, stackTrace) {
+      logSyncError('c home refresh', error, stackTrace);
+      _message('목록을 가져오지 못했습니다: $error');
+    } finally {
+      if (mounted) {
+        setState(() => _syncing = false);
+      }
+    }
+  }
+
+  void _message(String text) {
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _login() async {
@@ -103,7 +135,8 @@ class _HomeScreenState extends State<HomeScreen> {
               search: _search,
               onSearch: () => setState(() => _searching = !_searching),
               onLogin: _login,
-              onReload: _load,
+              syncing: _syncing,
+              onSync: _sync,
             ),
             Expanded(
               child: switch (_tab) {
@@ -130,14 +163,16 @@ class _TopBar extends StatelessWidget {
     required this.search,
     required this.onSearch,
     required this.onLogin,
-    required this.onReload,
+    required this.syncing,
+    required this.onSync,
   });
 
   final bool searching;
   final TextEditingController search;
   final VoidCallback onSearch;
   final VoidCallback onLogin;
-  final VoidCallback onReload;
+  final bool syncing;
+  final VoidCallback onSync;
 
   @override
   Widget build(BuildContext context) {
@@ -178,16 +213,16 @@ class _TopBar extends StatelessWidget {
               style: TextStyle(color: CPalette.ink, fontWeight: FontWeight.w800, fontSize: 15),
             ),
           ),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert),
-            onSelected: (value) {
-              if (value == 'reload') {
-                onReload();
-              }
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: 'reload', child: Text('다시 불러오기')),
-            ],
+          IconButton(
+            tooltip: '새로고침',
+            onPressed: syncing ? null : onSync,
+            icon: syncing
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: CPalette.green),
+                  )
+                : const Icon(Icons.refresh),
           ),
         ],
       ),

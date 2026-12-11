@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:do_or_die/main.dart';
 import 'package:do_or_die/ui/a/home_screen.dart' as ui_a;
 import 'package:do_or_die/ui/a/theme.dart';
 import 'package:do_or_die/ui/a/calendar_screen.dart';
@@ -13,9 +12,16 @@ import 'package:do_or_die/ui/b/first_quest_screen.dart';
 import 'package:do_or_die/ui/b/home_screen.dart' as ui_b;
 import 'package:do_or_die/ui/b/onboarding_screen.dart';
 import 'package:do_or_die/ui/b/settings_screen.dart';
+import 'package:do_or_die/ui/b/splash_screen.dart';
 import 'package:do_or_die/ui/b/theme.dart';
 import 'package:do_or_die/ui/c/home_screen.dart' as ui_c;
 import 'package:do_or_die/ui/c/theme.dart';
+import 'package:do_or_die/ui/d/control_screen.dart' as ui_d;
+import 'package:do_or_die/ui/d/home_screen.dart' as ui_d;
+import 'package:do_or_die/ui/d/pledge_flow_screen.dart' as ui_d;
+import 'package:do_or_die/ui/d/splash_screen.dart' as ui_d;
+import 'package:do_or_die/ui/d/theme.dart';
+import 'package:do_or_die/services/gemini/verification_options.dart';
 import 'package:do_or_die/services/notifications/goal_reminders.dart';
 import 'package:do_or_die/services/api/account_score.dart';
 import 'package:do_or_die/services/api/goal_sync.dart';
@@ -271,8 +277,8 @@ void main() {
     expect(find.text('열기'), findsOneWidget);
   });
 
-  testWidgets('앱은 B 진입 화면으로 열리고 UI A 전환은 없다', (WidgetTester tester) async {
-    await tester.pumpWidget(const DoOrDieApp());
+  testWidgets('B는 스플래시 뒤 온보딩으로 열리고 UI A 전환은 없다', (WidgetTester tester) async {
+    await tester.pumpWidget(MaterialApp(theme: themeB(), home: const SplashScreen()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 2000));
     await tester.pump();
@@ -297,7 +303,11 @@ void main() {
     expect(find.text('UI B'), findsNothing);
 
     await tester.pumpWidget(
-      MaterialApp(theme: themeB(), home: const EntryScreen()),
+      MaterialApp(
+        key: const ValueKey('entry'),
+        theme: themeB(),
+        home: const EntryScreen(),
+      ),
     );
     expect(find.text('카카오로 계속'), findsOneWidget);
     expect(find.text('휴대폰 번호로 계속'), findsNothing);
@@ -309,6 +319,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('do or die'), findsOneWidget);
+    expect(find.byTooltip('새로고침'), findsOneWidget);
     expect(find.text('다짐'), findsOneWidget);
     expect(find.text('달력'), findsOneWidget);
     expect(find.text('안내'), findsOneWidget);
@@ -624,5 +635,141 @@ void main() {
     );
 
     expect(find.textContaining('알림이 지연될 수 있습니다'), findsNothing);
+  });
+
+  Future<void> pumpD(WidgetTester tester, Widget home) {
+    return tester.pumpWidget(
+      MaterialApp(
+        theme: themeD(),
+        locale: const Locale('ko'),
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [Locale('ko')],
+        home: home,
+      ),
+    );
+  }
+
+  testWidgets('D 홈은 약속이 없으면 빈 카드와 입력칸을 보여 준다', (WidgetTester tester) async {
+    await pumpD(tester, const ui_d.HomeScreen());
+    await settleDatabase(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('걸어 둔 약속이 없습니다'), findsOneWidget);
+    expect(find.byTooltip('새로고침'), findsOneWidget);
+    expect(find.byTooltip('달력'), findsOneWidget);
+    expect(find.byTooltip('내 정보'), findsOneWidget);
+    expect(find.byKey(const Key('d-pledge-input')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('약속 만들기'));
+    await tester.pump();
+    expect(find.text('지킬 일을 한 줄 적어 주세요'), findsOneWidget);
+    await settleDatabase(tester);
+  });
+
+  testWidgets('D 홈은 인증 시간인 약속을 맨 위에 크게 띄운다', (WidgetTester tester) async {
+    final now = DateTime.now();
+    await pumpD(
+      tester,
+      ui_d.HomeScreen(
+        schedules: [
+          StoredGoal(
+            id: 1,
+            text: '책 20쪽 읽기',
+            verification: '펼친 책 사진',
+            responseJson: '',
+            createdAt: now,
+            startAt: now.subtract(const Duration(minutes: 10)),
+            endAt: now.add(const Duration(minutes: 30)),
+            penalty: 'youtube',
+          ),
+          StoredGoal(
+            id: 2,
+            text: '저녁에 산책하기',
+            verification: '공원 사진',
+            responseJson: '',
+            createdAt: now,
+            startAt: now.add(const Duration(hours: 3)),
+            endAt: now.add(const Duration(hours: 4)),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('지금 인증할 약속'), findsOneWidget);
+    expect(find.text('책 20쪽 읽기'), findsOneWidget);
+    expect(find.text('사진으로 인증'), findsOneWidget);
+    expect(find.text('다가오는 약속'), findsOneWidget);
+    expect(find.text('저녁에 산책하기'), findsOneWidget);
+  });
+
+  testWidgets('D 약속 만들기는 방법, 패널티, 확인 순서로 진행한다', (WidgetTester tester) async {
+    final now = DateTime.now();
+    await pumpD(
+      tester,
+      ui_d.PledgeFlowScreen(
+        sentence: '오늘 밤 10시에 일기 쓰기',
+        options: ParsedVerificationOptions(
+          startAt: now.add(const Duration(hours: 1)),
+          endAt: now.add(const Duration(hours: 2)),
+          options: const [
+            VerificationOption(title: '일기장 사진', description: '쓴 페이지를 찍습니다', json: '{}'),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('무엇으로 증명할까요?'), findsOneWidget);
+    await tester.tap(find.text('일기장 사진'));
+    await tester.pump();
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('못 지키면 무엇을 잠글까요?'), findsOneWidget);
+    await tester.tap(find.text('SNS 금지'));
+    await tester.pump();
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('이렇게 약속합니다'), findsOneWidget);
+    expect(find.text('SNS 금지'), findsOneWidget);
+    expect(find.text('이대로 약속하기'), findsOneWidget);
+  });
+
+  testWidgets('D는 스플래시 뒤 소개를 거쳐 첫 퀘스트를 연다', (WidgetTester tester) async {
+    await pumpD(tester, const ui_d.SplashScreen());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 2000));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('한 줄로\n약속하세요'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text('다음'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('시작 전에\n알려 드릴게요'), findsOneWidget);
+
+    await tester.tap(find.text('알림 허용하고 시작'));
+    await tester.pumpAndSettle();
+    expect(find.text('눈앞에 있는\n물건을 찍어 보세요'), findsOneWidget);
+  });
+
+  testWidgets('D 잠금 화면의 홈으로 버튼은 홈으로 돌아간다', (WidgetTester tester) async {
+    await pumpD(tester, const ui_d.ControlScreen());
+    await settleDatabase(tester);
+    await tester.pump();
+
+    expect(find.text('지금은\n잠겨 있습니다'), findsOneWidget);
+    await tester.tap(find.text('홈으로'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('지금은\n잠겨 있습니다'), findsNothing);
+    await settleDatabase(tester);
   });
 }
